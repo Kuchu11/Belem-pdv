@@ -1,0 +1,375 @@
+.mesas-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.mesas-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.mesas-header h1 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.mesas-header p {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.mesas-configurar,
+.mesas-salvar,
+.mesas-cancelar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mesas-configurar {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.mesas-configurar:hover {
+  border-color: var(--color-primary);
+}
+
+.mesas-salvar {
+  background: var(--color-primary);
+  color: #ffffff;
+  border: none;
+}
+
+.mesas-salvar:hover {
+  background: var(--color-primary-hover);
+}
+
+.mesas-cancelar {
+  background: var(--color-background);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.mesas-page button:disabled {
+  opacity: 0.5;
+}
+
+.mesas-resumo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.mesas-stat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.mesas-stat > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mesas-stat span {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.mesas-stat strong {
+  font-size: 30px;
+}
+
+.mesas-page .livre {
+  --mesa-cor: #22c55e;
+  --mesa-fundo: #22c55e12;
+}
+
+.mesas-page .ocupada {
+  --mesa-cor: #ef4444;
+  --mesa-fundo: #ef444412;
+}
+
+.mesas-page .aguardando_pagamento {
+  --mesa-cor: #eab308;
+  --mesa-fundo: #eab30812;
+}
+
+.mesas-stat > svg,
+.mesas-stat strong {
+  color: var(--mesa-cor);
+}
+
+.mesas-lista-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.mesas-lista-header h2 {
+  font-size: 18px;
+}
+
+.mesas-lista-header span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.mesas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+.mesa-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  padding: 20px 12px;
+  border: 1px solid var(--mesa-cor, var(--color-border));
+  border-radius: 12px;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.mesa-icon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  background: var(--mesa-fundo);
+  color: var(--mesa-cor);
+  border-radius: 12px;
+}
+
+.mesa-card h3 {
+  font-size: 19px;
+}
+
+.mesa-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--mesa-cor);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mesa-indicador {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--mesa-cor);
+}
+
+.mesa-card p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.mesas-form-container {
+  padding: 20px;
+  margin-bottom: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.mesas-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.mesas-form-header h2 {
+  font-size: 18px;
+}
+
+.mesas-fechar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+
+.mesas-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mesas-form label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mesas-form input {
+  width: 100%;
+  max-width: 320px;
+  min-height: 48px;
+  padding: 12px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.mesas-form p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.mesas-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.mesas-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 300px;
+  padding: 30px;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.mesas-empty h2 {
+  font-size: 20px;
+  color: var(--color-text);
+}
+
+.mesas-empty p {
+  font-size: 14px;
+}
+
+.mesas-empty > button {
+  margin-top: 8px;
+}
+
+.mesas-erro {
+  padding: 14px;
+  margin-bottom: 18px;
+  background: #450a0a;
+  color: #fca5a5;
+  border: 1px solid #7f1d1d;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .mesas-page {
+    padding: 14px;
+  }
+
+  .mesas-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .mesas-header h1 {
+    font-size: 24px;
+  }
+
+  .mesas-resumo {
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .mesas-stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .mesas-stat span {
+    font-size: 10px;
+  }
+
+  .mesas-stat strong {
+    font-size: 24px;
+  }
+
+  .mesas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .mesa-card {
+    min-height: 160px;
+    padding: 14px 8px;
+    gap: 10px;
+  }
+
+  .mesa-icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .mesa-icon svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .mesa-card h3 {
+    font-size: 17px;
+  }
+
+  .mesa-status {
+    font-size: 11px;
+  }
+
+  .mesas-form-container {
+    padding: 14px;
+  }
+
+  .mesas-form input {
+    max-width: 100%;
+  }
+
+  .mesas-form-actions > button {
+    flex: 1;
+    font-size: 12px;
+    padding: 10px;
+  }
+}
