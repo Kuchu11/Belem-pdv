@@ -465,3 +465,48 @@
     min-height: 250px;
   }
 }
+.mesa-consumo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 6px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.mesa-consumo span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.mesa-consumo strong {
+  color: var(--color-success);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mesa-consumo-erro {
+  color: var(--color-error) !important;
+}
+
+.mesa-card.ocupada {
+  min-height: 320px;
+}
+
+@media (max-width: 600px) {
+  .mesa-card.ocupada {
+    min-height: 290px;
+  }
+
+  .mesa-consumo strong {
+    font-size: 19px;
+  }
+
+  .mesa-consumo span {
+    font-size: 10px;
+  }
+}

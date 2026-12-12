@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import {
   Armchair,
   Settings,
@@ -19,6 +19,7 @@ import {
   abrirComanda,
   cancelarComandaVazia
 } from '../services/comandas'
+import ResumoComandaMesa from '../components/ResumoComandaMesa'
 import './Mesas.css'
 
 const situacoes = {
@@ -371,6 +372,7 @@ function Mesas() {
                 }
               >
                 <Save size={18} />
+
                 {salvando
                   ? 'Salvando...'
                   : 'Salvar configuração'}
@@ -422,6 +424,11 @@ function Mesas() {
               const situacao = situacoes[mesa.status]
               const processando = mesaProcessando === mesa.id
 
+              const bloqueado =
+                Boolean(mesaProcessando) ||
+                salvando ||
+                configurando
+
               return (
                 <article
                   key={mesa.id}
@@ -448,47 +455,26 @@ function Mesas() {
                     <button
                       className="mesa-acao mesa-abrir"
                       onClick={() => iniciarAtendimento(mesa)}
-                      disabled={
-                        Boolean(mesaProcessando) ||
-                        salvando ||
-                        configurando
-                      }
+                      disabled={bloqueado}
                     >
                       <Plus size={16} />
+
                       {processando
                         ? 'Abrindo...'
                         : 'Abrir comanda'}
                     </button>
                   )}
-                    {mesa.status === 'ocupada' &&
-                   mesa.comandaId &&
-                    !mesaProcessando &&
-                  !salvando &&
-                   !configurando && (
-                     <Link
-                       className="mesa-acao mesa-acessar"
-                       to={`/pdv?comanda=${mesa.comandaId}`}
-                    >
-                  Acessar comanda
-                       </Link>
-                      )}
-                  {mesa.status === 'ocupada' && (
-                    <button
-                      className="mesa-acao mesa-cancelar"
-                      onClick={() => cancelarAtendimento(mesa)}
-                      disabled={
-                        Boolean(mesaProcessando) ||
-                        salvando ||
-                        configurando ||
-                        !mesa.comandaId
-                      }
-                    >
-                      <X size={16} />
-                      {processando
-                        ? 'Cancelando...'
-                        : 'Cancelar comanda'}
-                    </button>
-                  )}
+
+                  {mesa.status === 'ocupada' &&
+                    mesa.comandaId && (
+                      <ResumoComandaMesa
+                        key={mesa.comandaId}
+                        mesa={mesa}
+                        bloqueado={bloqueado}
+                        processando={processando}
+                        onCancelar={cancelarAtendimento}
+                      />
+                    )}
                 </article>
               )
             })}

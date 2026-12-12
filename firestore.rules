@@ -203,6 +203,7 @@ service cloud.firestore {
         && comandaAntes.mesaId == mesaId
         && comandaAntes.status == 'aberta'
         && comandaAntes.totalCentavos == 0
+        && comandaAntes.get('totalItens', 0) == 0
         && comandaDepois.status == 'cancelada';
     }
 
@@ -215,7 +216,8 @@ service cloud.firestore {
         ])
         && dados.keys().hasOnly([
           'mesaId', 'mesaNumero', 'status',
-          'abertaPor', 'abertaEm', 'totalCentavos'
+          'abertaPor', 'abertaEm', 'totalCentavos',
+          'totalItens'
         ])
         && dados.mesaNumero is int
         && dados.mesaNumero >= 1
@@ -226,6 +228,8 @@ service cloud.firestore {
         && dados.abertaEm == request.time
         && dados.totalCentavos is int
         && dados.totalCentavos == 0
+        && dados.get('totalItens', 0) is int
+        && dados.get('totalItens', 0) == 0
         && mesaLivreAntes(dados.mesaId)
         && getAfter(/databases/$(database)/documents/mesas/$(dados.mesaId)).data.comandaId == comandaId
         && getAfter(/databases/$(database)/documents/mesas/$(dados.mesaId)).data.status == 'ocupada';
@@ -239,6 +243,7 @@ service cloud.firestore {
 
       return resource.data.status == 'aberta'
         && resource.data.totalCentavos == 0
+        && resource.data.get('totalItens', 0) == 0
         && dados.diff(resource.data).affectedKeys().hasOnly([
           'status', 'canceladaPor', 'canceladaEm'
         ])
@@ -249,6 +254,78 @@ service cloud.firestore {
         && mesaAntes.comandaId == comandaId
         && mesaDepois.status == 'livre'
         && mesaDepois.comandaId == null;
+    }
+
+    function lancamentoDadosValidos(dados) {
+      return dados.keys().hasAll([
+          'itens', 'totalItens', 'totalCentavos',
+          'criadoPor', 'criadoEm'
+        ])
+        && dados.keys().hasOnly([
+          'itens', 'totalItens', 'totalCentavos',
+          'criadoPor', 'criadoEm'
+        ])
+        && dados.itens is list
+        && dados.itens.size() >= 1
+        && dados.itens.size() <= 30
+        && dados.totalItens is int
+        && dados.totalItens >= dados.itens.size()
+        && dados.totalItens <= 3000
+        && dados.totalCentavos is int
+        && dados.totalCentavos >= 0
+        && dados.totalCentavos <= 1000000000
+        && dados.criadoPor == request.auth.uid
+        && dados.criadoEm == request.time;
+    }
+
+    function incrementoComandaValido(antes, depois, lancamento) {
+      return antes.status == 'aberta'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'totalCentavos',
+          'totalItens',
+          'ultimoLancamentoId'
+        ])
+        && depois.totalCentavos is int
+        && depois.totalItens is int
+        && depois.totalCentavos == antes.totalCentavos + lancamento.totalCentavos
+        && depois.totalItens == antes.get('totalItens', 0) + lancamento.totalItens;
+    }
+
+    function lancamentoValido(comandaId, lancamentoId) {
+      let dados = request.resource.data;
+      let antes = get(/databases/$(database)/documents/comandas/$(comandaId)).data;
+      let depois = getAfter(/databases/$(database)/documents/comandas/$(comandaId)).data;
+      let mesa = get(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
+
+      return lancamentoDadosValidos(dados)
+        && mesa.status == 'ocupada'
+        && mesa.comandaId == comandaId
+        && depois.ultimoLancamentoId == lancamentoId
+        && incrementoComandaValido(antes, depois, dados);
+    }
+
+    function atualizacaoConsumoValida(comandaId) {
+      let dados = request.resource.data;
+
+      return dados.get('ultimoLancamentoId', '') is string
+        && dados.get('ultimoLancamentoId', '').matches('^[a-zA-Z0-9_-]+$')
+        && novoLancamentoValido(
+          comandaId,
+          dados.ultimoLancamentoId
+        );
+    }
+
+    function novoLancamentoValido(comandaId, lancamentoId) {
+      let caminho = /databases/$(database)/documents/comandas/$(comandaId)/lancamentos/$(lancamentoId);
+      let lancamento = getAfter(caminho).data;
+
+      return !exists(caminho)
+        && lancamentoDadosValidos(lancamento)
+        && incrementoComandaValido(
+          resource.data,
+          request.resource.data,
+          lancamento
+        );
     }
 
     match /usuarios/{uid} {
@@ -338,9 +415,21 @@ service cloud.firestore {
         && aberturaComandaValida(comandaId);
 
       allow update: if atendimento()
-        && cancelamentoComandaValido(comandaId);
+        && (
+          atualizacaoConsumoValida(comandaId)
+          || cancelamentoComandaValido(comandaId)
+        );
 
       allow delete: if false;
+
+      match /lancamentos/{lancamentoId} {
+        allow read: if atendimento();
+
+        allow create: if atendimento()
+          && lancamentoValido(comandaId, lancamentoId);
+
+        allow update, delete: if false;
+      }
     }
 
     match /{document=**} {

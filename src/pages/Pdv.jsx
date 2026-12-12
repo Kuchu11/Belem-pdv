@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
@@ -11,16 +11,21 @@ import {
   ArrowRight,
   ArrowLeft,
   Armchair,
-  ClipboardList
+  ClipboardList,
+  CheckCircle2
 } from 'lucide-react'
 import { observarProdutos } from '../services/produtos'
 import { observarCategorias } from '../services/categorias'
+import { registrarLancamento } from '../services/lancamentos'
 import formatCurrency from '../utils/formatCurrency'
 import ModalProduto from '../components/ModalProduto'
 import ComandaPdv from '../components/ComandaPdv'
+import ConsumoComanda from '../components/ConsumoComanda'
 import './Pdv.css'
 
 function PdvCatalogo({ comanda = null }) {
+  const registrandoRef = useRef(false)
+
   const [produtos, setProdutos] = useState([])
   const [categorias, setCategorias] = useState([])
   const [pesquisa, setPesquisa] = useState('')
@@ -37,6 +42,8 @@ function PdvCatalogo({ comanda = null }) {
   const [erroProdutos, setErroProdutos] = useState('')
   const [erroCategorias, setErroCategorias] = useState('')
   const [erroCarrinho, setErroCarrinho] = useState('')
+  const [registrando, setRegistrando] = useState(false)
+  const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
     const cancelarProdutos = observarProdutos(
@@ -120,9 +127,12 @@ function PdvCatalogo({ comanda = null }) {
   )
 
   const consumoRegistrado = comanda?.totalCentavos || 0
+  const itensRegistrados = comanda?.totalItens || 0
   const totalPrevisto = consumoRegistrado + subtotal
 
   function adicionarProduto(item) {
+    if (registrandoRef.current) return
+
     const produtoAtual = produtosDisponiveis.find(
       (produto) => produto.id === item.produtoId
     )
@@ -148,12 +158,36 @@ function PdvCatalogo({ comanda = null }) {
       item.observacao
     ])
 
+    const existente = carrinho.find(
+      (produto) => produto.chave === chave
+    )
+
+    if (
+      item.quantidade > 100 ||
+      (existente &&
+        existente.quantidade + item.quantidade > 100)
+    ) {
+      setErroCarrinho(
+        'O limite é de 100 unidades por item.'
+      )
+      setProdutoSelecionado(null)
+      return
+    }
+
+    if (!existente && carrinho.length >= 30) {
+      setErroCarrinho(
+        'O limite é de 30 itens diferentes por lançamento.'
+      )
+      setProdutoSelecionado(null)
+      return
+    }
+
     setCarrinho((anterior) => {
-      const existente = anterior.find(
+      const encontrado = anterior.find(
         (produto) => produto.chave === chave
       )
 
-      if (existente) {
+      if (encontrado) {
         return anterior.map((produto) =>
           produto.chave === chave
             ? {
@@ -169,18 +203,24 @@ function PdvCatalogo({ comanda = null }) {
     })
 
     setErroCarrinho('')
+    setMensagem('')
     setProdutoSelecionado(null)
     setPesquisa('')
   }
 
   function alterarQuantidade(chave, quantidade) {
+    if (registrandoRef.current) return
+
     setCarrinho((anterior) =>
       anterior
         .map((item) =>
           item.chave === chave
             ? {
                 ...item,
-                quantidade: item.quantidade + quantidade
+                quantidade: Math.min(
+                  100,
+                  item.quantidade + quantidade
+                )
               }
             : item
         )
@@ -189,24 +229,37 @@ function PdvCatalogo({ comanda = null }) {
   }
 
   function removerItem(chave) {
+    if (registrandoRef.current) return
+
     setCarrinho((anterior) =>
       anterior.filter((item) => item.chave !== chave)
     )
   }
 
   function limparCarrinho() {
+    if (registrandoRef.current) return
+
     if (window.confirm('Deseja limpar os itens do carrinho?')) {
       setCarrinho([])
       setCarrinhoAberto(false)
+      setErroCarrinho('')
     }
   }
 
   function selecionarProduto(produto) {
+    if (registrandoRef.current) return
+
     setErroCarrinho('')
+    setMensagem('')
     setProdutoSelecionado(produto)
   }
 
   function confirmarRetorno(event) {
+    if (registrandoRef.current) {
+      event.preventDefault()
+      return
+    }
+
     if (
       carrinho.length > 0 &&
       !window.confirm(
@@ -217,35 +270,98 @@ function PdvCatalogo({ comanda = null }) {
     }
   }
 
+  async function lancarItens() {
+    if (
+      !comanda ||
+      comanda.status !== 'aberta' ||
+      carrinho.length === 0 ||
+      registrandoRef.current
+    ) return
+
+    const confirmar = window.confirm(
+      `Registrar ${totalItens} item(ns) na Mesa ${numeroMesa}, no valor de ${formatCurrency(subtotal)}?`
+    )
+
+    if (!confirmar) return
+
+    registrandoRef.current = true
+    setRegistrando(true)
+    setErroCarrinho('')
+    setMensagem('')
+
+    try {
+      await registrarLancamento(
+        comanda.id,
+        carrinho
+      )
+
+      setCarrinho([])
+      setCarrinhoAberto(false)
+
+      setMensagem(
+        `Consumo de ${formatCurrency(subtotal)} registrado com sucesso na Mesa ${numeroMesa}.`
+      )
+    } catch (error) {
+      setErroCarrinho(
+        error.code
+          ? 'Não foi possível registrar o consumo. Confira a conexão e o histórico antes de tentar novamente.'
+          : error.message
+      )
+    } finally {
+      registrandoRef.current = false
+      setRegistrando(false)
+    }
+  }
+
   return (
     <main className="pdv-page">
       <section className="pdv-catalogo">
         {modoComanda && (
-          <div className="pdv-comanda-banner">
-            <Link
-              to="/mesas"
-              className="pdv-icon-button"
-              onClick={confirmarRetorno}
-              aria-label="Voltar às mesas"
-            >
-              <ArrowLeft size={22} />
-            </Link>
+          <>
+            <div className="pdv-comanda-banner">
+              <Link
+                to="/mesas"
+                className="pdv-icon-button"
+                onClick={confirmarRetorno}
+                aria-label="Voltar às mesas"
+              >
+                <ArrowLeft size={22} />
+              </Link>
 
-            <div className="pdv-comanda-identificacao">
-              <Armchair size={25} />
+              <div className="pdv-comanda-identificacao">
+                <Armchair size={25} />
 
-              <div>
-                <strong>Mesa {numeroMesa}</strong>
-                <span>Comanda aberta</span>
+                <div>
+                  <strong>Mesa {numeroMesa}</strong>
+                  <span>Comanda aberta</span>
+                </div>
+              </div>
+
+              <div className="pdv-comanda-consumo">
+                <span>Consumo registrado</span>
+
+                <strong>
+                  {formatCurrency(consumoRegistrado)}
+                </strong>
               </div>
             </div>
 
-            <div className="pdv-comanda-consumo">
-              <span>Consumo registrado</span>
-              <strong>
-                {formatCurrency(consumoRegistrado)}
-              </strong>
-            </div>
+            <ConsumoComanda comandaId={comanda.id} />
+          </>
+        )}
+
+        {mensagem && (
+          <div className="pdv-sucesso" role="status">
+            <CheckCircle2 size={20} />
+
+            <span>{mensagem}</span>
+
+            <button
+              onClick={() => setMensagem('')}
+              aria-label="Fechar mensagem"
+            >
+              <X size={18} />
+            </button>
           </div>
         )}
 
@@ -321,11 +437,14 @@ function PdvCatalogo({ comanda = null }) {
           ))}
         </nav>
 
-        {(erroProdutos || erroCategorias || erroCarrinho) && (
+        {(erroProdutos || erroCategorias ||
+          (erroCarrinho && !carrinhoAberto)) && (
           <div className="pdv-erro" role="alert">
-            {[erroProdutos, erroCategorias, erroCarrinho]
-              .filter(Boolean)
-              .join(' ')}
+            {[
+              erroProdutos,
+              erroCategorias,
+              !carrinhoAberto ? erroCarrinho : ''
+            ].filter(Boolean).join(' ')}
           </div>
         )}
 
@@ -340,8 +459,12 @@ function PdvCatalogo({ comanda = null }) {
         ) : produtosFiltrados.length === 0 ? (
           <div className="pdv-empty">
             <Utensils size={42} />
+
             <h2>Nenhum produto encontrado</h2>
-            <p>Verifique a pesquisa ou a categoria selecionada.</p>
+
+            <p>
+              Verifique a pesquisa ou a categoria selecionada.
+            </p>
           </div>
         ) : (
           <div className="pdv-produtos-grid">
@@ -350,6 +473,7 @@ function PdvCatalogo({ comanda = null }) {
                 key={produto.id}
                 className="pdv-produto"
                 onClick={() => selecionarProduto(produto)}
+                disabled={registrando}
               >
                 <div className="pdv-produto-imagem">
                   <Utensils size={36} />
@@ -390,6 +514,7 @@ function PdvCatalogo({ comanda = null }) {
           className="pdv-carrinho-overlay"
           onClick={() => setCarrinhoAberto(false)}
           aria-label="Fechar carrinho"
+          disabled={registrando}
         />
       )}
 
@@ -418,6 +543,7 @@ function PdvCatalogo({ comanda = null }) {
             className="pdv-icon-button pdv-fechar-carrinho"
             onClick={() => setCarrinhoAberto(false)}
             aria-label="Fechar carrinho"
+            disabled={registrando}
           >
             <X size={22} />
           </button>
@@ -430,6 +556,10 @@ function PdvCatalogo({ comanda = null }) {
             <strong>
               {formatCurrency(consumoRegistrado)}
             </strong>
+
+            <span>
+              {itensRegistrados} item(ns) registrados
+            </span>
           </div>
         )}
 
@@ -461,6 +591,7 @@ function PdvCatalogo({ comanda = null }) {
                     className="pdv-remover"
                     onClick={() => removerItem(item.chave)}
                     aria-label={`Remover ${item.nome}`}
+                    disabled={registrando}
                   >
                     <Trash2 size={17} />
                   </button>
@@ -497,6 +628,7 @@ function PdvCatalogo({ comanda = null }) {
                         alterarQuantidade(item.chave, -1)
                       }
                       aria-label={`Diminuir ${item.nome}`}
+                      disabled={registrando}
                     >
                       <Minus size={16} />
                     </button>
@@ -509,6 +641,9 @@ function PdvCatalogo({ comanda = null }) {
                         alterarQuantidade(item.chave, 1)
                       }
                       aria-label={`Aumentar ${item.nome}`}
+                      disabled={
+                        registrando || item.quantidade >= 100
+                      }
                     >
                       <Plus size={16} />
                     </button>
@@ -527,6 +662,12 @@ function PdvCatalogo({ comanda = null }) {
         </div>
 
         <footer className="pdv-carrinho-footer">
+          {erroCarrinho && carrinhoAberto && (
+            <div className="pdv-erro" role="alert">
+              {erroCarrinho}
+            </div>
+          )}
+
           <div className="pdv-subtotal">
             <span>
               {modoComanda ? 'Novos itens' : 'Subtotal'}
@@ -540,13 +681,29 @@ function PdvCatalogo({ comanda = null }) {
               {modoComanda ? 'Total previsto' : 'Total'}
             </span>
 
-            <strong>{formatCurrency(totalPrevisto)}</strong>
+            <strong>
+              {registrando
+                ? '—'
+                : formatCurrency(totalPrevisto)}
+            </strong>
           </div>
 
-          <button className="pdv-primary" disabled>
-            {modoComanda
-              ? 'Lançar itens na comanda'
-              : 'Finalizar pedido'}
+          <button
+            className="pdv-primary"
+            onClick={lancarItens}
+            disabled={
+              !modoComanda ||
+              carrinho.length === 0 ||
+              registrando ||
+              carregando ||
+              Boolean(erroProdutos || erroCategorias)
+            }
+          >
+            {registrando
+              ? 'Registrando...'
+              : modoComanda
+                ? 'Lançar itens na comanda'
+                : 'Finalizar pedido'}
 
             <ArrowRight size={20} />
           </button>
@@ -554,9 +711,12 @@ function PdvCatalogo({ comanda = null }) {
           <button
             className="pdv-limpar"
             onClick={limparCarrinho}
-            disabled={carrinho.length === 0}
+            disabled={
+              carrinho.length === 0 || registrando
+            }
           >
             <Trash2 size={17} />
+
             {modoComanda
               ? 'Limpar novos itens'
               : 'Limpar pedido'}
@@ -567,6 +727,7 @@ function PdvCatalogo({ comanda = null }) {
               className="pdv-limpar"
               to="/mesas"
               onClick={confirmarRetorno}
+              aria-disabled={registrando}
             >
               <ArrowLeft size={17} />
               Voltar às mesas

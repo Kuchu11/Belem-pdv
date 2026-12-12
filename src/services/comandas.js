@@ -61,7 +61,10 @@ async function abrirComanda(mesaNumero) {
     if (mesaSnapshot.exists()) {
       const mesa = mesaSnapshot.data()
 
-      if (mesa.status !== 'livre' || mesa.comandaId) {
+      if (
+        mesa.status !== 'livre' ||
+        mesa.comandaId
+      ) {
         throw new Error('Esta mesa já está ocupada.')
       }
     }
@@ -72,7 +75,8 @@ async function abrirComanda(mesaNumero) {
       status: 'aberta',
       abertaPor: usuario.uid,
       abertaEm: serverTimestamp(),
-      totalCentavos: 0
+      totalCentavos: 0,
+      totalItens: 0
     })
 
     transaction.set(mesaRef, {
@@ -141,8 +145,13 @@ async function cancelarComandaVazia(mesaNumero, comandaId) {
       throw new Error('Esta comanda não está mais disponível.')
     }
 
-    if (comanda.totalCentavos !== 0) {
-      throw new Error('Não é possível cancelar uma comanda com consumo.')
+    if (
+      comanda.totalCentavos !== 0 ||
+      (comanda.totalItens || 0) !== 0
+    ) {
+      throw new Error(
+        'Não é possível cancelar uma comanda com consumo.'
+      )
     }
 
     transaction.update(comandaRef, {
