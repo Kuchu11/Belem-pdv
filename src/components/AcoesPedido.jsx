@@ -13,6 +13,8 @@ import {
   obterProximaSituacao,
   avancarSituacaoPedido
 } from '../services/situacaoPedidos'
+import { podeReceberPagamento } from '../services/recebimentoPedidos'
+import ReceberPagamentoPedido from './ReceberPagamentoPedido'
 import './AcoesPedido.css'
 
 const icones = {
@@ -33,6 +35,9 @@ function AcoesPedido({ pedido, bloqueado = false }) {
   const pagamentoPendente =
     proxima?.status === 'concluido' &&
     pedido.statusPagamento !== 'pago'
+
+  const receberPagamento =
+    podeReceberPagamento(pedido)
 
   async function avancarPedido() {
     if (
@@ -118,13 +123,17 @@ function AcoesPedido({ pedido, bloqueado = false }) {
       )}
 
       {erro && (
-        <div
-          className="acoes-pedido-erro"
-          role="alert"
-        >
+        <div className="acoes-pedido-erro" role="alert">
           <AlertCircle size={18} />
           <span>{erro}</span>
         </div>
+      )}
+
+      {receberPagamento && (
+        <ReceberPagamentoPedido
+          pedido={pedido}
+          bloqueado={bloqueado || processando}
+        />
       )}
 
       <button

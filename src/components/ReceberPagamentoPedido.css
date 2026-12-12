@@ -1,0 +1,112 @@
+.receber-pagamento-abrir,
+.receber-pagamento-confirmar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid #15803d;
+  border-radius: 8px;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.receber-pagamento-abrir:hover,
+.receber-pagamento-confirmar:hover {
+  background: #166534;
+}
+
+.receber-pagamento-abrir:disabled,
+.receber-pagamento-confirmar:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.receber-pagamento {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.receber-pagamento-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.receber-pagamento-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.receber-pagamento-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+}
+
+.receber-pagamento-descricao {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.receber-pagamento-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: none;
+}
+
+.receber-pagamento .pagamento-pedido-forma {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+}
+
+.receber-pagamento .pagamento-pedido-forma
+.pagamento-pedido-restante {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.receber-pagamento .pagamento-pedido-forma label {
+  font-size: 12px;
+}
+
+.receber-pagamento-erro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #450a0a;
+  border: 1px solid #991b1b;
+  border-radius: 8px;
+  color: #fca5a5;
+  font-size: 12px;
+}
+
+.receber-pagamento-erro svg {
+  flex-shrink: 0;
+}

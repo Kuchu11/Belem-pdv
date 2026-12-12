@@ -375,12 +375,14 @@ service cloud.firestore {
         || (
           pagamento is map
           && pagamento.keys().hasAll([
-            'pixCentavos', 'dinheiroCentavos', 'creditoCentavos',
-            'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'
+            'pixCentavos', 'dinheiroCentavos',
+            'creditoCentavos', 'debitoCentavos',
+            'dinheiroRecebidoCentavos', 'trocoCentavos'
           ])
           && pagamento.keys().hasOnly([
-            'pixCentavos', 'dinheiroCentavos', 'creditoCentavos',
-            'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'
+            'pixCentavos', 'dinheiroCentavos',
+            'creditoCentavos', 'debitoCentavos',
+            'dinheiroRecebidoCentavos', 'trocoCentavos'
           ])
           && valorMonetarioValido(pagamento.pixCentavos)
           && valorMonetarioValido(pagamento.dinheiroCentavos)
@@ -503,6 +505,28 @@ service cloud.firestore {
         && transicaoPedidoValida(antes, depois);
     }
 
+    function recebimentoPedidoValido() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+
+      return antes.statusPagamento == 'pendente'
+        && antes.momentoPagamento == 'recebimento'
+        && antes.pagamento == null
+        && antes.pagoPor == null
+        && antes.pagoEm == null
+        && (
+          (antes.tipo == 'retirada' && antes.status == 'pronto')
+          || (antes.tipo == 'entrega' && antes.status == 'em_entrega')
+        )
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'
+        ])
+        && depois.statusPagamento == 'pago'
+        && pagamentoValido(depois.pagamento, antes.totalCentavos)
+        && depois.pagoPor == request.auth.uid
+        && depois.pagoEm == request.time;
+    }
+
     match /clientes/{telefone} {
       allow get: if atendimento();
       allow list: if false;
@@ -612,6 +636,7 @@ service cloud.firestore {
       allow read: if atendimento();
       allow create: if atendimento() && pedidoValido(pedidoId);
       allow update: if atendimento() && alteracaoSituacaoPedidoValida();
+      allow update: if atendimento() && recebimentoPedidoValido();
       allow delete: if false;
     }
 
