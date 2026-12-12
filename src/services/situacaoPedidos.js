@@ -70,11 +70,7 @@ async function avancarSituacaoPedido(
     throw new Error('Identificação do pedido inválida.')
   }
 
-  const referencia = doc(
-    db,
-    'pedidos',
-    pedidoId
-  )
+  const referencia = doc(db, 'pedidos', pedidoId)
 
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(referencia)
@@ -97,6 +93,30 @@ async function avancarSituacaoPedido(
       throw new Error(
         'Este pedido não possui outra etapa disponível.'
       )
+    }
+
+    if (proxima.status === 'em_entrega') {
+      if (!pedido.entregadorId) {
+        throw new Error(
+          'Selecione um entregador antes de iniciar a entrega.'
+        )
+      }
+
+      const entregadorSnapshot = await transaction.get(
+        doc(db, 'usuarios', pedido.entregadorId)
+      )
+
+      const entregador = entregadorSnapshot.data()
+
+      if (
+        !entregadorSnapshot.exists() ||
+        entregador.ativo !== true ||
+        entregador.perfil !== 'entregador'
+      ) {
+        throw new Error(
+          'Selecione um entregador que esteja ativo.'
+        )
+      }
     }
 
     if (

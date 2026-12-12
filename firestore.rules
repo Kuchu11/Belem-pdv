@@ -20,6 +20,14 @@ service cloud.firestore {
         && perfilUsuario().perfil in ['administrador', 'atendente'];
     }
 
+    function entregadorAtivo(uid) {
+      return uid is string
+        && uid.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && exists(/databases/$(database)/documents/usuarios/$(uid))
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.perfil == 'entregador'
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.ativo == true;
+    }
+
     function categoriaValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'ativo'])
@@ -470,6 +478,28 @@ service cloud.firestore {
         && pagamentoInicialPedidoValido(dados);
     }
 
+    function vinculacaoEntregadorValida() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+
+      return antes.tipo == 'entrega'
+        && antes.status == 'pronto'
+        && depois.status == 'pronto'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'entregadorId', 'entregadorNome',
+          'atribuidoPor', 'atribuidoEm'
+        ])
+        && entregadorAtivo(depois.entregadorId)
+        && depois.entregadorNome is string
+        && depois.entregadorNome.size() > 0
+        && depois.entregadorNome.size() <= 120
+        && depois.entregadorNome == get(
+          /databases/$(database)/documents/usuarios/$(depois.entregadorId)
+        ).data.nome
+        && depois.atribuidoPor == request.auth.uid
+        && depois.atribuidoEm == request.time;
+    }
+
     function transicaoPedidoValida(antes, depois) {
       return (
         antes.status == 'recebido'
@@ -481,6 +511,7 @@ service cloud.firestore {
         antes.status == 'pronto'
         && antes.tipo == 'entrega'
         && depois.status == 'em_entrega'
+        && entregadorAtivo(antes.get('entregadorId', ''))
       ) || (
         antes.status == 'pronto'
         && antes.tipo in ['local', 'retirada']
@@ -586,7 +617,12 @@ service cloud.firestore {
 
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
-      allow list, create, update, delete: if false;
+
+      allow get, list: if atendimento()
+        && resource.data.perfil == 'entregador'
+        && resource.data.ativo == true;
+
+      allow create, update, delete: if false;
     }
 
     match /categorias/{id} {
@@ -673,6 +709,7 @@ service cloud.firestore {
       allow update: if atendimento() && alteracaoSituacaoPedidoValida();
       allow update: if atendimento() && recebimentoPedidoValido();
       allow update: if atendimento() && cancelamentoPedidoValido();
+      allow update: if atendimento() && vinculacaoEntregadorValida();
       allow delete: if false;
     }
 

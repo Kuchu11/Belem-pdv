@@ -21,6 +21,7 @@ import {
 } from '../services/cancelamentoPedidos'
 import ReceberPagamentoPedido from './ReceberPagamentoPedido'
 import formatCurrency from '../utils/formatCurrency'
+import SelecionarEntregador from './SelecionarEntregador'
 import './AcoesPedido.css'
 
 const icones = {
@@ -52,6 +53,10 @@ function AcoesPedido({ pedido, bloqueado = false }) {
 
   const receberPagamento = podeReceberPagamento(pedido)
 
+  const semEntregador =
+    proxima?.status === 'em_entrega' &&
+    !pedido.entregadorId
+
   const cancelamentoDisponivel = podeCancelarPedido(
     pedido,
     administrador
@@ -61,7 +66,7 @@ function AcoesPedido({ pedido, bloqueado = false }) {
     if (
       processandoRef.current ||
       bloqueado ||
-      pagamentoPendente ||
+      pagamentoPendente || semEntregador ||
       cancelamentoAberto ||
       !proxima
     ) return
@@ -240,6 +245,13 @@ function AcoesPedido({ pedido, bloqueado = false }) {
         </div>
       )}
 
+      {!cancelamentoAberto && (
+        <SelecionarEntregador
+          pedido={pedido}
+          bloqueado={bloqueado || processando}
+        />
+      )}
+
       {receberPagamento && !cancelamentoAberto && (
         <ReceberPagamentoPedido
           pedido={pedido}
@@ -256,7 +268,7 @@ function AcoesPedido({ pedido, bloqueado = false }) {
         disabled={
           processando ||
           bloqueado ||
-          pagamentoPendente ||
+          pagamentoPendente || semEntregador ||
           cancelamentoAberto
         }
       >
