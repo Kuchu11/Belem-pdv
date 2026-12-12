@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, Link } from 'react-router-dom'
 import {
   ClipboardList,
   Users,
@@ -7,17 +7,104 @@ import {
   LayoutDashboard,
   LockKeyhole
 } from 'lucide-react'
+import { signOut } from 'firebase/auth'
 
 import Pdv from '../pages/Pdv'
+import Login from '../pages/Login'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
+import useSession from '../hooks/useSession'
+import { auth } from '../services/firebase'
+
+const destinos = {
+  administrador: '/administracao',
+  atendente: '/pdv',
+  entregador: '/entregas'
+}
+
+async function sair() {
+  try {
+    await signOut(auth)
+  } catch {
+    window.alert('Não foi possível sair. Tente novamente.')
+  }
+}
+
+function AreaInicial({ title, description, icon, administrador }) {
+  return (
+    <div className="session-area">
+      <PagePlaceholder
+        title={title}
+        description={description}
+        icon={icon}
+      />
+
+      <div className="session-actions">
+        {administrador && (
+          <Link className="login-button" to="/pdv">
+            Acessar PDV
+          </Link>
+        )}
+
+        <button className="login-button" onClick={sair}>
+          Sair da conta
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function AppRoutes() {
+  const session = useSession()
+
+  if (session.status === 'loading') {
+    return (
+      <AreaInicial
+        title="Carregando"
+        description="Verificando acesso ao sistema..."
+        icon={LockKeyhole}
+      />
+    )
+  }
+
+  if (session.status === 'blocked') {
+    return (
+      <AreaInicial
+        title="Acesso bloqueado"
+        description={session.message}
+        icon={LockKeyhole}
+      />
+    )
+  }
+
+  if (session.status === 'signedout') {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+
+  const { usuario } = session
+  const administrador = usuario.perfil === 'administrador'
+  const atendimento = administrador || usuario.perfil === 'atendente'
+  const destino = destinos[usuario.perfil]
+
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/pdv" replace />} />
+      <Route path="/" element={<Navigate to={destino} replace />} />
+      <Route path="/login" element={<Navigate to={destino} replace />} />
 
-      <Route element={<SystemLayout />}>
+      <Route
+        element={
+          atendimento ? (
+            <SystemLayout usuario={usuario} onLogout={sair} />
+          ) : (
+            <Navigate to={destino} replace />
+          )
+        }
+      >
         <Route path="/pdv" element={<Pdv />} />
 
         <Route
@@ -55,39 +142,37 @@ function AppRoutes() {
       </Route>
 
       <Route
-        path="/entregas"
-        element={
-          <PagePlaceholder
-            title="Minhas entregas"
-            description="Gerenciamento de entregas"
-            icon={Bike}
-          />
-        }
-      />
-
-      <Route
         path="/administracao"
         element={
-          <PagePlaceholder
-            title="Administração"
-            description="Painel administrativo"
-            icon={LayoutDashboard}
-          />
+          administrador ? (
+            <AreaInicial
+              title="Administração"
+              description={`Bem-vindo, ${usuario.nome}`}
+              icon={LayoutDashboard}
+              administrador
+            />
+          ) : (
+            <Navigate to={destino} replace />
+          )
         }
       />
 
       <Route
-        path="/login"
+        path="/entregas"
         element={
-          <PagePlaceholder
-            title="Entrar"
-            description="Acesso ao sistema"
-            icon={LockKeyhole}
-          />
+          usuario.perfil === 'entregador' ? (
+            <AreaInicial
+              title="Minhas entregas"
+              description={`Bem-vindo, ${usuario.nome}`}
+              icon={Bike}
+            />
+          ) : (
+            <Navigate to={destino} replace />
+          )
         }
       />
 
-      <Route path="*" element={<Navigate to="/pdv" replace />} />
+      <Route path="*" element={<Navigate to={destino} replace />} />
     </Routes>
   )
 }
