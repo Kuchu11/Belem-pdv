@@ -295,6 +295,59 @@ service cloud.firestore {
         && mesaDepois.status == 'livre' && mesaDepois.comandaId == null;
     }
 
+    function clienteValido(telefone) {
+      let dados = request.resource.data;
+      return telefone.matches('^[1-9][0-9]{9,10}$')
+        && dados.keys().hasAll(['nome', 'telefone', 'criadoEm', 'atualizadoEm'])
+        && dados.keys().hasOnly(['nome', 'telefone', 'criadoEm', 'atualizadoEm'])
+        && dados.telefone == telefone
+        && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 120
+        && dados.criadoEm is timestamp && dados.atualizadoEm == request.time;
+    }
+
+    function textoEnderecoValido(valor, limite) {
+      return valor is string && valor.size() <= limite;
+    }
+
+    function enderecoClienteValido() {
+      let dados = request.resource.data;
+      return dados.keys().hasAll(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm'])
+        && dados.keys().hasOnly(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm'])
+        && textoEnderecoValido(dados.apelido, 40) && dados.apelido.size() > 0
+        && textoEnderecoValido(dados.rua, 150) && dados.rua.size() > 0
+        && textoEnderecoValido(dados.numero, 20) && dados.numero.size() > 0
+        && textoEnderecoValido(dados.bairro, 100) && dados.bairro.size() > 0
+        && textoEnderecoValido(dados.complemento, 120)
+        && textoEnderecoValido(dados.referencia, 150)
+        && dados.cep is string && (dados.cep == '' || dados.cep.matches('^[0-9]{8}$'))
+        && dados.regiaoId is string
+        && (dados.regiaoId == '' || (dados.regiaoId.matches('^[a-zA-Z0-9_-]+$')
+          && exists(/databases/$(database)/documents/taxasEntrega/$(dados.regiaoId))))
+        && dados.criadoEm is timestamp && dados.atualizadoEm == request.time;
+    }
+
+    match /clientes/{telefone} {
+      allow get: if atendimento();
+      allow list: if false;
+      allow create: if atendimento() && clienteValido(telefone)
+        && request.resource.data.criadoEm == request.time;
+      allow update: if atendimento() && clienteValido(telefone)
+        && request.resource.data.criadoEm == resource.data.criadoEm;
+      allow delete: if false;
+
+      match /enderecos/{enderecoId} {
+        allow read: if atendimento();
+        allow create: if atendimento()
+          && exists(/databases/$(database)/documents/clientes/$(telefone))
+          && enderecoClienteValido() && request.resource.data.criadoEm == request.time;
+        allow update: if atendimento()
+          && exists(/databases/$(database)/documents/clientes/$(telefone))
+          && enderecoClienteValido()
+          && request.resource.data.criadoEm == resource.data.criadoEm;
+        allow delete: if false;
+      }
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
