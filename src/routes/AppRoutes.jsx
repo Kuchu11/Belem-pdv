@@ -15,6 +15,7 @@ import Mesas from '../pages/Mesas'
 import Categorias from '../pages/Categorias'
 import Produtos from '../pages/Produtos'
 import Variacoes from '../pages/Variacoes'
+import TaxasEntrega from '../pages/TaxasEntrega'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -62,6 +63,13 @@ function AreaInicial({ title, description, icon, administrador }) {
               to="/administracao/produtos"
             >
               Gerenciar produtos
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/taxas-entrega"
+            >
+              Gerenciar taxas de entrega
             </Link>
           </>
         )}
@@ -206,6 +214,17 @@ function AppRoutes() {
         element={
           administrador ? (
             <Variacoes />
+          ) : (
+            <Navigate to={destino} replace />
+          )
+        }
+      />
+
+      <Route
+        path="/administracao/taxas-entrega"
+        element={
+          administrador ? (
+            <TaxasEntrega />
           ) : (
             <Navigate to={destino} replace />
           )
