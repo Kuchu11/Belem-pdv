@@ -59,6 +59,55 @@ service cloud.firestore {
         && dados.ativo is bool;
     }
 
+    function grupoValido() {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll([
+          'nome',
+          'minimo',
+          'maximo',
+          'ativo'
+        ])
+        && dados.keys().hasOnly([
+          'nome',
+          'minimo',
+          'maximo',
+          'ativo'
+        ])
+        && dados.nome is string
+        && dados.nome.size() > 0
+        && dados.nome.size() <= 80
+        && dados.minimo is int
+        && dados.maximo is int
+        && dados.minimo >= 0
+        && dados.maximo >= 1
+        && dados.maximo <= 20
+        && dados.minimo <= dados.maximo
+        && dados.ativo is bool;
+    }
+
+    function opcaoValida() {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll([
+          'nome',
+          'precoAdicionalCentavos',
+          'ativo'
+        ])
+        && dados.keys().hasOnly([
+          'nome',
+          'precoAdicionalCentavos',
+          'ativo'
+        ])
+        && dados.nome is string
+        && dados.nome.size() > 0
+        && dados.nome.size() <= 120
+        && dados.precoAdicionalCentavos is int
+        && dados.precoAdicionalCentavos >= 0
+        && dados.precoAdicionalCentavos <= 9999999
+        && dados.ativo is bool;
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -74,6 +123,26 @@ service cloud.firestore {
       allow read: if atendimento();
       allow create, update: if administrador() && produtoValido();
       allow delete: if false;
+
+      match /grupos/{grupoId} {
+        allow read: if atendimento();
+
+        allow create, update: if administrador()
+          && exists(/databases/$(database)/documents/produtos/$(id))
+          && grupoValido();
+
+        allow delete: if false;
+
+        match /opcoes/{opcaoId} {
+          allow read: if atendimento();
+
+          allow create, update: if administrador()
+            && exists(/databases/$(database)/documents/produtos/$(id)/grupos/$(grupoId))
+            && opcaoValida();
+
+          allow delete: if false;
+        }
+      }
     }
 
     match /{document=**} {

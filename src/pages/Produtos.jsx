@@ -516,6 +516,12 @@ function Produtos() {
               </strong>
 
               <div className="produtos-item-actions">
+                <Link
+                to={`/administracao/produtos/${produto.id}/opcoes`}
+                className="produtos-opcoes-link"
+>
+                 Configurar opções
+                </Link>
                 <button
                   className="categorias-icon-button"
                   onClick={() => abrirEdicao(produto)}

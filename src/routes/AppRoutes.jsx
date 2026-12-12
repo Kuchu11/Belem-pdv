@@ -14,6 +14,7 @@ import Login from '../pages/Login'
 import Mesas from '../pages/Mesas'
 import Categorias from '../pages/Categorias'
 import Produtos from '../pages/Produtos'
+import Variacoes from '../pages/Variacoes'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -194,6 +195,17 @@ function AppRoutes() {
         element={
           administrador ? (
             <Produtos />
+          ) : (
+            <Navigate to={destino} replace />
+          )
+        }
+      />
+
+      <Route
+        path="/administracao/produtos/:produtoId/opcoes"
+        element={
+          administrador ? (
+            <Variacoes />
           ) : (
             <Navigate to={destino} replace />
           )
