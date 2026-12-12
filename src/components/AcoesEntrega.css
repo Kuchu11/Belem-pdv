@@ -1,0 +1,125 @@
+.acoes-entrega {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acoes-entrega a,
+.acoes-entrega button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.acoes-entrega-maps {
+  background: #2563eb;
+  border: 1px solid #2563eb;
+  color: #ffffff;
+}
+
+.acoes-entrega-maps:hover {
+  background: #1d4ed8;
+}
+
+.acoes-entrega-contatos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.acoes-entrega-ligar {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.acoes-entrega-whatsapp {
+  background: #052e16;
+  border: 1px solid #166534;
+  color: #86efac;
+}
+
+.acoes-entrega-iniciar {
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: #ffffff;
+}
+
+.acoes-entrega-iniciar:hover {
+  background: var(--color-primary-hover);
+}
+
+.acoes-entrega-concluir {
+  background: #15803d;
+  border: 1px solid #15803d;
+  color: #ffffff;
+}
+
+.acoes-entrega-concluir:hover {
+  background: #166534;
+}
+
+.acoes-entrega-voltar {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.acoes-entrega button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.acoes-entrega-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  margin: 0;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.acoes-entrega-formulario h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.acoes-entrega-formulario p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.acoes-entrega-erro {
+  padding: 12px;
+  background: #450a0a;
+  border: 1px solid #991b1b;
+  border-radius: 8px;
+  color: #fca5a5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .acoes-entrega a,
+  .acoes-entrega button {
+    font-size: 12px;
+  }
+
+  .acoes-entrega-formulario {
+    padding: 10px;
+  }
+}

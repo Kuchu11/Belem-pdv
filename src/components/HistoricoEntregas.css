@@ -1,0 +1,114 @@
+.historico-entregas-resumo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.historico-entregas-resumo svg {
+  color: var(--color-success);
+  flex-shrink: 0;
+}
+
+.historico-entregas-resumo > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.historico-entregas-resumo strong {
+  font-size: 30px;
+}
+
+.historico-entregas-resumo span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.historico-entregas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.historico-entrega-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.historico-entrega-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.historico-entrega-card h3 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.historico-entrega-card p {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.historico-entrega-card header > strong {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.historico-entrega-status,
+.historico-entrega-pagamento {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.historico-entrega-status {
+  color: var(--color-success);
+}
+
+.historico-entrega-pagamento {
+  color: var(--color-text-secondary);
+}
+
+.historico-entrega-recebido {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.historico-entrega-recebido strong {
+  white-space: nowrap;
+}
+
+.historico-entregas-mais {
+  min-height: 46px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.historico-entregas-mais:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

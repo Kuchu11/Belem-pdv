@@ -38,7 +38,7 @@ service cloud.firestore {
       return entregadorAutenticado()
         && resource.data.entregadorId == request.auth.uid
         && resource.data.tipo == 'entrega'
-        && resource.data.status in ['pronto', 'em_entrega'];
+        && resource.data.status in ['pronto', 'em_entrega', 'concluido'];
     }
 
     function categoriaValida() {
@@ -606,6 +606,61 @@ service cloud.firestore {
         );
     }
 
+    function inicioEntregaValido() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+
+      return antes.tipo == 'entrega'
+        && antes.entregadorId == request.auth.uid
+        && antes.status == 'pronto'
+        && depois.status == 'em_entrega'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'statusAlteradoPor', 'statusAlteradoEm'
+        ])
+        && depois.statusAlteradoPor == request.auth.uid
+        && depois.statusAlteradoEm == request.time;
+    }
+
+    function conclusaoEntregaPagaValida(antes, depois) {
+      return antes.statusPagamento == 'pago'
+        && depois.statusPagamento == 'pago'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'statusAlteradoPor', 'statusAlteradoEm'
+        ]);
+    }
+
+    function conclusaoEntregaPendenteValida(antes, depois) {
+      return antes.statusPagamento == 'pendente'
+        && antes.momentoPagamento == 'recebimento'
+        && antes.pagamento == null
+        && antes.pagoPor == null
+        && antes.pagoEm == null
+        && depois.statusPagamento == 'pago'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'statusAlteradoPor', 'statusAlteradoEm',
+          'statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'
+        ])
+        && pagamentoValido(depois.pagamento, antes.totalCentavos)
+        && depois.pagoPor == request.auth.uid
+        && depois.pagoEm == request.time;
+    }
+
+    function conclusaoEntregaValida() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+
+      return antes.tipo == 'entrega'
+        && antes.entregadorId == request.auth.uid
+        && antes.status == 'em_entrega'
+        && depois.status == 'concluido'
+        && depois.statusAlteradoPor == request.auth.uid
+        && depois.statusAlteradoEm == request.time
+        && (
+          conclusaoEntregaPagaValida(antes, depois)
+          || conclusaoEntregaPendenteValida(antes, depois)
+        );
+    }
+
     match /clientes/{telefone} {
       allow get: if atendimento();
       allow list: if false;
@@ -724,6 +779,8 @@ service cloud.firestore {
       allow update: if atendimento() && recebimentoPedidoValido();
       allow update: if atendimento() && cancelamentoPedidoValido();
       allow update: if atendimento() && vinculacaoEntregadorValida();
+      allow update: if entregadorAutenticado() && inicioEntregaValido();
+      allow update: if entregadorAutenticado() && conclusaoEntregaValida();
       allow delete: if false;
     }
 

@@ -4,9 +4,11 @@ import {
   LogOut,
   UserRound,
   ShieldCheck,
-  Mail
+  Mail,
+  History
 } from 'lucide-react'
 import MinhasEntregas from '../components/MinhasEntregas'
+import HistoricoEntregas from '../components/HistoricoEntregas'
 import './Entregas.css'
 
 function Entregas({ usuario, onLogout }) {
@@ -16,11 +18,7 @@ function Entregas({ usuario, onLogout }) {
   async function sair() {
     if (saindo) return
 
-    const confirmar = window.confirm(
-      'Deseja sair da sua conta?'
-    )
-
-    if (!confirmar) return
+    if (!window.confirm('Deseja sair da sua conta?')) return
 
     setSaindo(true)
 
@@ -73,6 +71,20 @@ function Entregas({ usuario, onLogout }) {
             </section>
 
             <MinhasEntregas
+              key={usuario.uid}
+              entregadorId={usuario.uid}
+            />
+          </>
+        )}
+
+        {aba === 'historico' && (
+          <>
+            <section className="entregas-saudacao">
+              <h2>Histórico</h2>
+              <p>Consulte suas entregas realizadas.</p>
+            </section>
+
+            <HistoricoEntregas
               key={usuario.uid}
               entregadorId={usuario.uid}
             />
@@ -141,7 +153,6 @@ function Entregas({ usuario, onLogout }) {
               disabled={saindo}
             >
               <LogOut size={20} />
-
               {saindo ? 'Saindo...' : 'Sair da conta'}
             </button>
           </section>
@@ -160,6 +171,16 @@ function Entregas({ usuario, onLogout }) {
         >
           <Bike size={24} />
           <span>Entregas</span>
+        </button>
+
+        <button
+          type="button"
+          className={aba === 'historico' ? 'selecionado' : ''}
+          onClick={() => setAba('historico')}
+          aria-pressed={aba === 'historico'}
+        >
+          <History size={24} />
+          <span>Histórico</span>
         </button>
 
         <button

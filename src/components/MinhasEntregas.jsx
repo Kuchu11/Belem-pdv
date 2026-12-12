@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { observarMinhasEntregas } from '../services/consultaEntregas'
 import formatCurrency from '../utils/formatCurrency'
+import AcoesEntrega from './AcoesEntrega'
 import './MinhasEntregas.css'
 
 const formasPagamento = [
@@ -23,8 +24,7 @@ const formasPagamento = [
 ]
 
 function formatarTelefone(telefone) {
-  const numero = String(telefone || '')
-    .replace(/\D/g, '')
+  const numero = String(telefone || '').replace(/\D/g, '')
 
   if (numero.length === 11) {
     return numero.replace(
@@ -86,24 +86,15 @@ function PagamentoEntrega({ pedido }) {
 
       <div className="minha-entrega-receber">
         <span>Receber do cliente</span>
-
-        <strong>
-          {formatCurrency(pedido.totalCentavos)}
-        </strong>
+        <strong>{formatCurrency(pedido.totalCentavos)}</strong>
       </div>
 
       <div className="minha-entrega-formas">
         {formasPagamento.map(({ campo, nome }) =>
           previsao?.[campo] > 0 && (
-            <div
-              className="minha-entrega-valor"
-              key={campo}
-            >
+            <div className="minha-entrega-valor" key={campo}>
               <span>{nome}</span>
-
-              <strong>
-                {formatCurrency(previsao[campo])}
-              </strong>
+              <strong>{formatCurrency(previsao[campo])}</strong>
             </div>
           )
         )}
@@ -113,33 +104,25 @@ function PagamentoEntrega({ pedido }) {
         <>
           <div className="minha-entrega-valor">
             <span>Cliente vai pagar com</span>
-
             <strong>
               {previsao.dinheiroRecebidoCentavos == null
                 ? 'A definir'
-                : formatCurrency(
-                    previsao.dinheiroRecebidoCentavos
-                  )}
+                : formatCurrency(previsao.dinheiroRecebidoCentavos)}
             </strong>
           </div>
 
           <div className="minha-entrega-troco">
             <span>Troco previsto</span>
-
             <strong>
               {previsao.trocoCentavos == null
                 ? 'A definir'
-                : formatCurrency(
-                    previsao.trocoCentavos
-                  )}
+                : formatCurrency(previsao.trocoCentavos)}
             </strong>
           </div>
         </>
       )}
 
-      <p>
-        Confira a forma de pagamento com o cliente.
-      </p>
+      <p>Confira a forma de pagamento com o cliente.</p>
     </section>
   )
 }
@@ -158,21 +141,14 @@ function EntregaCard({ pedido }) {
         </div>
 
         <div className="minha-entrega-identificacao">
-          <h3>
-            #{pedido.id.slice(-6).toUpperCase()}
-          </h3>
-
-          <span>
-            {formatarData(pedido.atribuidoEm)}
-          </span>
+          <h3>#{pedido.id.slice(-6).toUpperCase()}</h3>
+          <span>{formatarData(pedido.atribuidoEm)}</span>
         </div>
 
         <span className={`minha-entrega-status ${
           emEntrega ? 'em-entrega' : 'pronto'
         }`}>
-          {emEntrega
-            ? 'Em entrega'
-            : 'Aguardando saída'}
+          {emEntrega ? 'Em entrega' : 'Aguardando saída'}
         </span>
       </header>
 
@@ -182,10 +158,7 @@ function EntregaCard({ pedido }) {
 
           <div>
             <span>Cliente</span>
-
-            <strong>
-              {pedido.clienteNome}
-            </strong>
+            <strong>{pedido.clienteNome}</strong>
           </div>
         </div>
 
@@ -194,10 +167,7 @@ function EntregaCard({ pedido }) {
 
           <div>
             <span>Telefone</span>
-
-            <strong>
-              {formatarTelefone(pedido.clienteTelefone)}
-            </strong>
+            <strong>{formatarTelefone(pedido.clienteTelefone)}</strong>
           </div>
         </div>
 
@@ -206,11 +176,7 @@ function EntregaCard({ pedido }) {
 
           <div>
             <span>Endereço de entrega</span>
-
-            <strong>
-              {endereco?.rua}, {endereco?.numero}
-            </strong>
-
+            <strong>{endereco?.rua}, {endereco?.numero}</strong>
             <p>{endereco?.bairro}</p>
 
             {endereco?.cep && (
@@ -218,15 +184,11 @@ function EntregaCard({ pedido }) {
             )}
 
             {endereco?.complemento && (
-              <p>
-                Complemento: {endereco.complemento}
-              </p>
+              <p>Complemento: {endereco.complemento}</p>
             )}
 
             {endereco?.referencia && (
-              <p>
-                Referência: {endereco.referencia}
-              </p>
+              <p>Referência: {endereco.referencia}</p>
             )}
 
             {pedido.regiaoNome && (
@@ -245,10 +207,7 @@ function EntregaCard({ pedido }) {
         aria-expanded={expandido}
       >
         <Package size={19} />
-
-        <span>
-          {pedido.totalItens} item(ns) no pedido
-        </span>
+        <span>{pedido.totalItens} item(ns) no pedido</span>
 
         <ChevronDown
           size={18}
@@ -263,9 +222,7 @@ function EntregaCard({ pedido }) {
               className="minha-entrega-item"
               key={`${item.produtoId}-${indice}`}
             >
-              <strong>
-                {item.quantidade}× {item.nome}
-              </strong>
+              <strong>{item.quantidade}× {item.nome}</strong>
 
               {item.opcoes?.map((opcao) => (
                 <p key={`${opcao.grupoId}-${opcao.opcaoId}`}>
@@ -282,6 +239,11 @@ function EntregaCard({ pedido }) {
           ))}
         </section>
       )}
+
+      <AcoesEntrega
+        key={`${pedido.id}-${pedido.statusPagamento}`}
+        pedido={pedido}
+      />
     </article>
   )
 }
@@ -306,14 +268,13 @@ function MinhasEntregas({ entregadorId }) {
       },
       (error) => {
         console.error(error)
-
         setEntregas([])
         setSincronizado(false)
         setCarregando(false)
 
         setErro(
           error.code === 'permission-denied'
-            ? 'Não foi possível acessar suas entregas. Confira as permissões da conta.'
+            ? 'Não foi possível acessar suas entregas.'
             : error.code === 'failed-precondition'
               ? 'A consulta precisa de um índice no Firebase.'
               : 'Não foi possível carregar as entregas.'
@@ -362,21 +323,13 @@ function MinhasEntregas({ entregadorId }) {
       <div className="minhas-entregas-indicadores">
         <article>
           <Package size={24} />
-
-          <strong>
-            {sincronizado ? aguardando : '—'}
-          </strong>
-
+          <strong>{sincronizado ? aguardando : '—'}</strong>
           <span>Aguardando saída</span>
         </article>
 
         <article>
           <Bike size={24} />
-
-          <strong>
-            {sincronizado ? emEntrega : '—'}
-          </strong>
-
+          <strong>{sincronizado ? emEntrega : '—'}</strong>
           <span>Em entrega</span>
         </article>
       </div>
@@ -391,10 +344,7 @@ function MinhasEntregas({ entregadorId }) {
           <div className="minhas-entregas-erro" role="alert">
             <p>{erro}</p>
 
-            <button
-              type="button"
-              onClick={tentarNovamente}
-            >
+            <button type="button" onClick={tentarNovamente}>
               <RefreshCw size={18} />
               Tentar novamente
             </button>
@@ -410,28 +360,23 @@ function MinhasEntregas({ entregadorId }) {
             </h3>
 
             <p>
-              Os pedidos serão exibidos após a
-              confirmação do servidor.
+              Os pedidos serão exibidos após a confirmação do servidor.
             </p>
           </div>
         ) : entregas.length === 0 ? (
           <div className="entregas-vazio">
             <Package size={48} />
-
             <h3>Nenhuma entrega no momento</h3>
 
             <p>
-              Os pedidos atribuídos a você
-              aparecerão automaticamente aqui.
+              Os pedidos atribuídos a você aparecerão
+              automaticamente aqui.
             </p>
           </div>
         ) : (
           <div className="minhas-entregas-lista">
             {entregas.map((pedido) => (
-              <EntregaCard
-                key={pedido.id}
-                pedido={pedido}
-              />
+              <EntregaCard key={pedido.id} pedido={pedido} />
             ))}
           </div>
         )}
