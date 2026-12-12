@@ -2,7 +2,8 @@ import { Routes, Route, Navigate, Link } from 'react-router-dom'
 import {
   Settings,
   LayoutDashboard,
-  LockKeyhole
+  LockKeyhole,
+  Wallet
 } from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import Pdv from '../pages/Pdv'
@@ -16,6 +17,7 @@ import Clientes from '../pages/Clientes'
 import Pedidos from '../pages/Pedidos'
 import Entregas from '../pages/Entregas'
 import Financeiro from '../pages/Financeiro'
+import Caixa from '../pages/Caixa'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -33,6 +35,25 @@ async function sair() {
   } catch {
     window.alert('Não foi possível sair. Tente novamente.')
   }
+}
+
+function ConfiguracoesAtendimento() {
+  return (
+    <div className="session-area">
+      <PagePlaceholder
+        title="Configurações"
+        description="Configurações do sistema e impressora"
+        icon={Settings}
+      />
+
+      <div className="session-actions">
+        <Link className="login-button" to="/caixa">
+          <Wallet size={20} />
+          Controle de caixa
+        </Link>
+      </div>
+    </div>
+  )
 }
 
 function AreaInicial({
@@ -83,6 +104,10 @@ function AreaInicial({
             >
               Controle financeiro
             </Link>
+
+            <Link className="login-button" to="/caixa">
+              Controle de caixa
+            </Link>
           </>
         )}
 
@@ -121,7 +146,6 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
-
         <Route
           path="*"
           element={<Navigate to="/login" replace />}
@@ -168,22 +192,18 @@ function AppRoutes() {
         }
       >
         <Route path="/pdv" element={<Pdv />} />
-
         <Route path="/mesas" element={<Mesas />} />
-
         <Route path="/pedidos" element={<Pedidos />} />
-
         <Route path="/clientes" element={<Clientes />} />
 
         <Route
+          path="/caixa"
+          element={<Caixa administrador={administrador} />}
+        />
+
+        <Route
           path="/configuracoes"
-          element={
-            <PagePlaceholder
-              title="Configurações"
-              description="Configurações do sistema e impressora"
-              icon={Settings}
-            />
-          }
+          element={<ConfiguracoesAtendimento />}
         />
       </Route>
 

@@ -349,20 +349,13 @@ service cloud.firestore {
 
     function enderecoPedidoValido(endereco) {
       return endereco is map
-        && endereco.keys().hasAll([
-          'cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'
-        ])
-        && endereco.keys().hasOnly([
-          'cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'
-        ])
+        && endereco.keys().hasAll(['cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'])
+        && endereco.keys().hasOnly(['cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'])
         && endereco.cep is string
         && (endereco.cep == '' || endereco.cep.matches('^[0-9]{8}$'))
-        && textoEnderecoValido(endereco.rua, 150)
-        && endereco.rua.size() > 0
-        && textoEnderecoValido(endereco.numero, 20)
-        && endereco.numero.size() > 0
-        && textoEnderecoValido(endereco.bairro, 100)
-        && endereco.bairro.size() > 0
+        && textoEnderecoValido(endereco.rua, 150) && endereco.rua.size() > 0
+        && textoEnderecoValido(endereco.numero, 20) && endereco.numero.size() > 0
+        && textoEnderecoValido(endereco.bairro, 100) && endereco.bairro.size() > 0
         && textoEnderecoValido(endereco.complemento, 120)
         && textoEnderecoValido(endereco.referencia, 150);
     }
@@ -395,24 +388,14 @@ service cloud.firestore {
       return pagamentoValido(pagamento, total)
         || (
           pagamento is map
-          && pagamento.keys().hasAll([
-            'pixCentavos', 'dinheiroCentavos',
-            'creditoCentavos', 'debitoCentavos',
-            'dinheiroRecebidoCentavos', 'trocoCentavos'
-          ])
-          && pagamento.keys().hasOnly([
-            'pixCentavos', 'dinheiroCentavos',
-            'creditoCentavos', 'debitoCentavos',
-            'dinheiroRecebidoCentavos', 'trocoCentavos'
-          ])
+          && pagamento.keys().hasAll(['pixCentavos', 'dinheiroCentavos', 'creditoCentavos', 'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'])
+          && pagamento.keys().hasOnly(['pixCentavos', 'dinheiroCentavos', 'creditoCentavos', 'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'])
           && valorMonetarioValido(pagamento.pixCentavos)
           && valorMonetarioValido(pagamento.dinheiroCentavos)
           && valorMonetarioValido(pagamento.creditoCentavos)
           && valorMonetarioValido(pagamento.debitoCentavos)
-          && pagamento.pixCentavos
-            + pagamento.dinheiroCentavos
-            + pagamento.creditoCentavos
-            + pagamento.debitoCentavos == total
+          && pagamento.pixCentavos + pagamento.dinheiroCentavos
+            + pagamento.creditoCentavos + pagamento.debitoCentavos == total
           && pagamento.dinheiroCentavos > 0
           && pagamento.dinheiroRecebidoCentavos == null
           && pagamento.trocoCentavos == null
@@ -440,13 +423,9 @@ service cloud.firestore {
 
     function clientePedidoValido(dados) {
       return dados.clienteNome is string
-        && dados.clienteNome.size() > 0
-        && dados.clienteNome.size() <= 120
+        && dados.clienteNome.size() > 0 && dados.clienteNome.size() <= 120
         && dados.clienteTelefone is string
-        && (
-          dados.clienteTelefone == ''
-          || dados.clienteTelefone.matches('^[1-9][0-9]{9,10}$')
-        )
+        && (dados.clienteTelefone == '' || dados.clienteTelefone.matches('^[1-9][0-9]{9,10}$'))
         && (
           dados.clienteId == null
           || (
@@ -470,18 +449,12 @@ service cloud.firestore {
       ];
 
       return pedidoId.matches('^[a-zA-Z0-9]{20}$')
-        && dados.keys().hasAll(campos)
-        && dados.keys().hasOnly(campos)
+        && dados.keys().hasAll(campos) && dados.keys().hasOnly(campos)
         && dados.tipo in ['local', 'retirada', 'entrega']
         && dados.status == 'recebido'
-        && dados.criadoPor == request.auth.uid
-        && dados.criadoEm == request.time
-        && dados.itens is list
-        && dados.itens.size() >= 1
-        && dados.itens.size() <= 30
-        && dados.totalItens is int
-        && dados.totalItens >= dados.itens.size()
-        && dados.totalItens <= 3000
+        && dados.criadoPor == request.auth.uid && dados.criadoEm == request.time
+        && dados.itens is list && dados.itens.size() >= 1 && dados.itens.size() <= 30
+        && dados.totalItens is int && dados.totalItens >= dados.itens.size() && dados.totalItens <= 3000
         && valorMonetarioValido(dados.subtotalCentavos)
         && valorMonetarioValido(dados.taxaEntregaCentavos)
         && valorMonetarioValido(dados.totalCentavos)
@@ -494,56 +467,38 @@ service cloud.firestore {
     function vinculacaoEntregadorValida() {
       let antes = resource.data;
       let depois = request.resource.data;
-
       return antes.tipo == 'entrega'
-        && antes.status == 'pronto'
-        && depois.status == 'pronto'
-        && depois.diff(antes).affectedKeys().hasOnly([
-          'entregadorId', 'entregadorNome',
-          'atribuidoPor', 'atribuidoEm'
-        ])
+        && antes.status == 'pronto' && depois.status == 'pronto'
+        && depois.diff(antes).affectedKeys().hasOnly(['entregadorId', 'entregadorNome', 'atribuidoPor', 'atribuidoEm'])
         && entregadorAtivo(depois.entregadorId)
         && depois.entregadorNome is string
-        && depois.entregadorNome.size() > 0
-        && depois.entregadorNome.size() <= 120
-        && depois.entregadorNome == get(
-          /databases/$(database)/documents/usuarios/$(depois.entregadorId)
-        ).data.nome
-        && depois.atribuidoPor == request.auth.uid
-        && depois.atribuidoEm == request.time;
+        && depois.entregadorNome.size() > 0 && depois.entregadorNome.size() <= 120
+        && depois.entregadorNome == get(/databases/$(database)/documents/usuarios/$(depois.entregadorId)).data.nome
+        && depois.atribuidoPor == request.auth.uid && depois.atribuidoEm == request.time;
     }
 
     function transicaoPedidoValida(antes, depois) {
       return (
-        antes.status == 'recebido'
-        && depois.status == 'em_preparacao'
+        antes.status == 'recebido' && depois.status == 'em_preparacao'
       ) || (
-        antes.status == 'em_preparacao'
-        && depois.status == 'pronto'
+        antes.status == 'em_preparacao' && depois.status == 'pronto'
       ) || (
-        antes.status == 'pronto'
-        && antes.tipo == 'entrega'
+        antes.status == 'pronto' && antes.tipo == 'entrega'
         && depois.status == 'em_entrega'
         && entregadorAtivo(antes.get('entregadorId', ''))
       ) || (
-        antes.status == 'pronto'
-        && antes.tipo in ['local', 'retirada']
-        && depois.status == 'concluido'
-        && antes.statusPagamento == 'pago'
+        antes.status == 'pronto' && antes.tipo in ['local', 'retirada']
+        && depois.status == 'concluido' && antes.statusPagamento == 'pago'
       ) || (
-        antes.status == 'em_entrega'
-        && antes.tipo == 'entrega'
-        && depois.status == 'concluido'
-        && antes.statusPagamento == 'pago'
+        antes.status == 'em_entrega' && antes.tipo == 'entrega'
+        && depois.status == 'concluido' && antes.statusPagamento == 'pago'
       );
     }
 
     function alteracaoSituacaoPedidoValida() {
       let antes = resource.data;
       let depois = request.resource.data;
-      return depois.diff(antes).affectedKeys().hasOnly([
-          'status', 'statusAlteradoPor', 'statusAlteradoEm'
-        ])
+      return depois.diff(antes).affectedKeys().hasOnly(['status', 'statusAlteradoPor', 'statusAlteradoEm'])
         && depois.statusAlteradoPor == request.auth.uid
         && depois.statusAlteradoEm == request.time
         && transicaoPedidoValida(antes, depois);
@@ -552,53 +507,38 @@ service cloud.firestore {
     function recebimentoPedidoValido() {
       let antes = resource.data;
       let depois = request.resource.data;
-
       return antes.statusPagamento == 'pendente'
         && antes.momentoPagamento == 'recebimento'
-        && antes.pagamento == null
-        && antes.pagoPor == null
-        && antes.pagoEm == null
+        && antes.pagamento == null && antes.pagoPor == null && antes.pagoEm == null
         && (
           (antes.tipo == 'retirada' && antes.status == 'pronto')
           || (antes.tipo == 'entrega' && antes.status == 'em_entrega')
         )
-        && depois.diff(antes).affectedKeys().hasOnly([
-          'statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'
-        ])
+        && depois.diff(antes).affectedKeys().hasOnly(['statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'])
         && depois.statusPagamento == 'pago'
         && pagamentoValido(depois.pagamento, antes.totalCentavos)
-        && depois.pagoPor == request.auth.uid
-        && depois.pagoEm == request.time;
+        && depois.pagoPor == request.auth.uid && depois.pagoEm == request.time;
     }
 
     function cancelamentoPedidoValido() {
       let antes = resource.data;
       let depois = request.resource.data;
-
-      return antes.status in [
-          'recebido', 'em_preparacao', 'pronto', 'em_entrega'
-        ]
+      return antes.status in ['recebido', 'em_preparacao', 'pronto', 'em_entrega']
         && depois.status == 'cancelado'
         && depois.diff(antes).affectedKeys().hasOnly([
-          'status', 'statusPagamento',
-          'motivoCancelamento', 'canceladoPor',
-          'canceladoEm', 'estornoCentavos'
+          'status', 'statusPagamento', 'motivoCancelamento',
+          'canceladoPor', 'canceladoEm', 'estornoCentavos'
         ])
         && depois.motivoCancelamento is string
-        && depois.motivoCancelamento.size() >= 5
-        && depois.motivoCancelamento.size() <= 300
-        && depois.canceladoPor == request.auth.uid
-        && depois.canceladoEm == request.time
+        && depois.motivoCancelamento.size() >= 5 && depois.motivoCancelamento.size() <= 300
+        && depois.canceladoPor == request.auth.uid && depois.canceladoEm == request.time
         && valorMonetarioValido(depois.estornoCentavos)
         && (
           (
-            antes.statusPagamento == 'pendente'
-            && antes.pagamento == null
-            && depois.statusPagamento == 'cancelado'
-            && depois.estornoCentavos == 0
+            antes.statusPagamento == 'pendente' && antes.pagamento == null
+            && depois.statusPagamento == 'cancelado' && depois.estornoCentavos == 0
           ) || (
-            antes.statusPagamento == 'pago'
-            && administrador()
+            antes.statusPagamento == 'pago' && administrador()
             && pagamentoValido(antes.pagamento, antes.totalCentavos)
             && depois.statusPagamento == 'estornado'
             && depois.estornoCentavos == antes.totalCentavos
@@ -609,50 +549,37 @@ service cloud.firestore {
     function inicioEntregaValido() {
       let antes = resource.data;
       let depois = request.resource.data;
-
-      return antes.tipo == 'entrega'
-        && antes.entregadorId == request.auth.uid
-        && antes.status == 'pronto'
-        && depois.status == 'em_entrega'
-        && depois.diff(antes).affectedKeys().hasOnly([
-          'status', 'statusAlteradoPor', 'statusAlteradoEm'
-        ])
+      return antes.tipo == 'entrega' && antes.entregadorId == request.auth.uid
+        && antes.status == 'pronto' && depois.status == 'em_entrega'
+        && depois.diff(antes).affectedKeys().hasOnly(['status', 'statusAlteradoPor', 'statusAlteradoEm'])
         && depois.statusAlteradoPor == request.auth.uid
         && depois.statusAlteradoEm == request.time;
     }
 
     function conclusaoEntregaPagaValida(antes, depois) {
-      return antes.statusPagamento == 'pago'
-        && depois.statusPagamento == 'pago'
-        && depois.diff(antes).affectedKeys().hasOnly([
-          'status', 'statusAlteradoPor', 'statusAlteradoEm'
-        ]);
+      return antes.statusPagamento == 'pago' && depois.statusPagamento == 'pago'
+        && depois.diff(antes).affectedKeys().hasOnly(['status', 'statusAlteradoPor', 'statusAlteradoEm']);
     }
 
     function conclusaoEntregaPendenteValida(antes, depois) {
       return antes.statusPagamento == 'pendente'
         && antes.momentoPagamento == 'recebimento'
-        && antes.pagamento == null
-        && antes.pagoPor == null
-        && antes.pagoEm == null
+        && antes.pagamento == null && antes.pagoPor == null && antes.pagoEm == null
         && depois.statusPagamento == 'pago'
         && depois.diff(antes).affectedKeys().hasOnly([
           'status', 'statusAlteradoPor', 'statusAlteradoEm',
           'statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'
         ])
         && pagamentoValido(depois.pagamento, antes.totalCentavos)
-        && depois.pagoPor == request.auth.uid
-        && depois.pagoEm == request.time;
+        && depois.pagoPor == request.auth.uid && depois.pagoEm == request.time;
     }
 
     function conclusaoEntregaValida() {
       let antes = resource.data;
       let depois = request.resource.data;
-
       return antes.tipo == 'entrega'
         && antes.entregadorId == request.auth.uid
-        && antes.status == 'em_entrega'
-        && depois.status == 'concluido'
+        && antes.status == 'em_entrega' && depois.status == 'concluido'
         && depois.statusAlteradoPor == request.auth.uid
         && depois.statusAlteradoEm == request.time
         && (
@@ -661,24 +588,229 @@ service cloud.firestore {
         );
     }
 
+    function identificadorCaixaValido(id) {
+      return id is string && id.matches('^[a-zA-Z0-9]{20}$');
+    }
+
+    function aberturaCaixaValida() {
+      let dados = request.resource.data;
+      let campos = [
+        'sessaoId', 'status', 'saldoInicialCentavos',
+        'saldoEsperadoCentavos', 'abertoPor', 'abertoEm',
+        'ultimoMovimentoId', 'versao'
+      ];
+
+      return dados.keys().hasAll(campos)
+        && dados.keys().hasOnly(campos)
+        && identificadorCaixaValido(dados.sessaoId)
+        && dados.status == 'aberto'
+        && valorMonetarioValido(dados.saldoInicialCentavos)
+        && dados.saldoEsperadoCentavos == dados.saldoInicialCentavos
+        && dados.abertoPor == request.auth.uid
+        && dados.abertoEm == request.time
+        && dados.ultimoMovimentoId == ''
+        && dados.versao is int && dados.versao == 0
+        && !exists(/databases/$(database)/documents/caixas/$(dados.sessaoId));
+    }
+
+    function movimentoEntrada(tipo) {
+      return tipo in [
+        'suprimento', 'venda_pedido',
+        'venda_comanda', 'repasse_entregador'
+      ];
+    }
+
+    function pagamentoEntregador(pedido) {
+      return pedido.tipo == 'entrega'
+        && pedido.get('entregadorId', '') is string
+        && pedido.get('entregadorId', '') != ''
+        && pedido.get('pagoPor', '') == pedido.get('entregadorId', '');
+    }
+
+    function origemComandaCaixaValida(dados, movimentoId) {
+      let comanda = get(/databases/$(database)/documents/comandas/$(dados.origemId)).data;
+      return movimentoId == 'comanda-' + dados.origemId
+        && comanda.status == 'paga'
+        && comanda.pagaEm is timestamp
+        && comanda.pagamento.dinheiroCentavos == dados.valorCentavos;
+    }
+
+    function origemPedidoCaixaValida(dados, movimentoId) {
+      let pedido = get(/databases/$(database)/documents/pedidos/$(dados.origemId)).data;
+      return pedido.pagamento.dinheiroCentavos == dados.valorCentavos
+        && (
+          (
+            dados.tipo == 'estorno_pedido'
+            && movimentoId == 'estorno-' + dados.origemId
+            && pedido.status == 'cancelado'
+            && pedido.statusPagamento == 'estornado'
+            && pedido.canceladoEm is timestamp
+            && pedido.estornoCentavos == pedido.totalCentavos
+          ) || (
+            dados.tipo in ['venda_pedido', 'repasse_entregador']
+            && movimentoId == 'pedido-' + dados.origemId
+            && pedido.statusPagamento in ['pago', 'estornado']
+            && pedido.pagoEm is timestamp
+            && (
+              (dados.tipo == 'repasse_entregador' && pagamentoEntregador(pedido))
+              || (dados.tipo == 'venda_pedido' && !pagamentoEntregador(pedido))
+            )
+          )
+        );
+    }
+
+    function origemMovimentoCaixaValida(dados, movimentoId) {
+      return (
+        dados.tipo in ['suprimento', 'sangria']
+        && dados.origemId == ''
+        && movimentoId.matches('^manual-[a-zA-Z0-9]{20}$')
+      ) || (
+        identificadorCaixaValido(dados.origemId)
+        && (
+          (
+            dados.tipo == 'venda_comanda'
+            && origemComandaCaixaValida(dados, movimentoId)
+          ) || (
+            dados.tipo in ['venda_pedido', 'repasse_entregador', 'estorno_pedido']
+            && origemPedidoCaixaValida(dados, movimentoId)
+          )
+        )
+      );
+    }
+
+    function dadosMovimentoCaixaValidos(dados, movimentoId) {
+      let campos = [
+        'caixaId', 'tipo', 'origemId', 'descricao',
+        'valorCentavos', 'criadoPor', 'criadoEm'
+      ];
+
+      return dados.keys().hasAll(campos)
+        && dados.keys().hasOnly(campos)
+        && identificadorCaixaValido(dados.caixaId)
+        && dados.tipo in [
+          'suprimento', 'sangria', 'venda_pedido',
+          'venda_comanda', 'repasse_entregador', 'estorno_pedido'
+        ]
+        && dados.origemId is string
+        && dados.descricao is string
+        && dados.descricao.size() >= 5 && dados.descricao.size() <= 200
+        && valorMonetarioValido(dados.valorCentavos)
+        && dados.valorCentavos > 0
+        && dados.criadoPor == request.auth.uid
+        && dados.criadoEm == request.time
+        && origemMovimentoCaixaValida(dados, movimentoId);
+    }
+
+    function vinculoMovimentoCaixaValido(antes, depois, movimento, movimentoId) {
+      return antes.status == 'aberto'
+        && depois.status == 'aberto'
+        && movimento.caixaId == antes.sessaoId
+        && depois.ultimoMovimentoId == movimentoId
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'saldoEsperadoCentavos', 'ultimoMovimentoId', 'versao'
+        ])
+        && depois.versao is int
+        && depois.versao == antes.versao + 1
+        && valorMonetarioValido(depois.saldoEsperadoCentavos)
+        && depois.saldoEsperadoCentavos == antes.saldoEsperadoCentavos
+          + (movimentoEntrada(movimento.tipo)
+            ? movimento.valorCentavos
+            : -movimento.valorCentavos);
+    }
+
+    function novoMovimentoCaixaValido(movimentoId) {
+      let movimento = request.resource.data;
+      let antes = get(/databases/$(database)/documents/configuracoes/caixa).data;
+      let depois = getAfter(/databases/$(database)/documents/configuracoes/caixa).data;
+
+      return dadosMovimentoCaixaValidos(movimento, movimentoId)
+        && vinculoMovimentoCaixaValido(antes, depois, movimento, movimentoId);
+    }
+
+    function atualizacaoSaldoCaixaValida() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let movimentoId = depois.ultimoMovimentoId;
+      let caminho = /databases/$(database)/documents/movimentosCaixa/$(movimentoId);
+      let movimento = getAfter(caminho).data;
+
+      return movimentoId is string
+        && movimentoId.matches('^(manual|pedido|comanda|estorno)-[a-zA-Z0-9]{20}$')
+        && !exists(caminho)
+        && vinculoMovimentoCaixaValido(antes, depois, movimento, movimentoId);
+    }
+
+    function dadosFechamentoCaixaValidos(antes, dados) {
+      return antes.status == 'aberto'
+        && dados.status == 'fechado'
+        && dados.diff(antes).affectedKeys().hasOnly([
+          'status', 'saldoContadoCentavos', 'diferencaCentavos',
+          'motivoDiferenca', 'fechadoPor', 'fechadoEm'
+        ])
+        && valorMonetarioValido(dados.saldoContadoCentavos)
+        && dados.diferencaCentavos is int
+        && dados.diferencaCentavos == dados.saldoContadoCentavos - antes.saldoEsperadoCentavos
+        && dados.motivoDiferenca is string
+        && dados.motivoDiferenca.size() <= 200
+        && (dados.diferencaCentavos == 0 || dados.motivoDiferenca.size() >= 5)
+        && dados.fechadoPor == request.auth.uid
+        && dados.fechadoEm == request.time;
+    }
+
+    function estadoCaixaFechadoValido(dados, sessaoId) {
+      return dados.keys().hasAll(['status', 'sessaoId'])
+        && dados.keys().hasOnly(['status', 'sessaoId'])
+        && dados.status == 'fechado'
+        && dados.sessaoId == sessaoId;
+    }
+
+    function encerramentoEstadoCaixaValido() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let caminho = /databases/$(database)/documents/caixas/$(antes.sessaoId);
+      let arquivo = getAfter(caminho).data;
+
+      return antes.status == 'aberto'
+        && estadoCaixaFechadoValido(depois, antes.sessaoId)
+        && !exists(caminho)
+        && dadosFechamentoCaixaValidos(antes, arquivo);
+    }
+
+    function arquivoCaixaValido(caixaId) {
+      let antes = get(/databases/$(database)/documents/configuracoes/caixa).data;
+      let depois = getAfter(/databases/$(database)/documents/configuracoes/caixa).data;
+
+      return identificadorCaixaValido(caixaId)
+        && antes.sessaoId == caixaId
+        && estadoCaixaFechadoValido(depois, caixaId)
+        && dadosFechamentoCaixaValidos(antes, request.resource.data);
+    }
+
     match /clientes/{telefone} {
       allow get: if atendimento();
       allow list: if false;
+
       allow create: if atendimento() && clienteValido(telefone)
         && request.resource.data.criadoEm == request.time;
+
       allow update: if atendimento() && clienteValido(telefone)
         && request.resource.data.criadoEm == resource.data.criadoEm;
+
       allow delete: if false;
 
       match /enderecos/{enderecoId} {
         allow read: if atendimento();
+
         allow create: if atendimento()
           && exists(/databases/$(database)/documents/clientes/$(telefone))
-          && enderecoClienteValido() && request.resource.data.criadoEm == request.time;
+          && enderecoClienteValido()
+          && request.resource.data.criadoEm == request.time;
+
         allow update: if atendimento()
           && exists(/databases/$(database)/documents/clientes/$(telefone))
           && enderecoClienteValido()
           && request.resource.data.criadoEm == resource.data.criadoEm;
+
         allow delete: if false;
       }
     }
@@ -706,14 +838,20 @@ service cloud.firestore {
 
       match /grupos/{grupoId} {
         allow read: if atendimento();
+
         allow create, update: if administrador()
-          && exists(/databases/$(database)/documents/produtos/$(id)) && grupoValido();
+          && exists(/databases/$(database)/documents/produtos/$(id))
+          && grupoValido();
+
         allow delete: if false;
 
         match /opcoes/{opcaoId} {
           allow read: if atendimento();
+
           allow create, update: if administrador()
-            && exists(/databases/$(database)/documents/produtos/$(id)/grupos/$(grupoId)) && opcaoValida();
+            && exists(/databases/$(database)/documents/produtos/$(id)/grupos/$(grupoId))
+            && opcaoValida();
+
           allow delete: if false;
         }
       }
@@ -727,41 +865,68 @@ service cloud.firestore {
 
     match /configuracoes/mesas {
       allow read: if atendimento();
-      allow create: if administrador() && configuracaoMesasValida()
+
+      allow create: if administrador()
+        && configuracaoMesasValida()
         && request.resource.data.mesasEmUso == [];
+
       allow update: if atendimento() && configuracaoMesasValida()
         && (
           (administrador() && request.resource.data.mesasEmUso == resource.data.get('mesasEmUso', [])
             && (request.resource.data.quantidade >= resource.data.quantidade
               || resource.data.get('mesasEmUso', []).size() == 0))
-          || aberturaConfiguracaoValida() || liberacaoConfiguracaoValida()
+          || aberturaConfiguracaoValida()
+          || liberacaoConfiguracaoValida()
         );
+
       allow delete: if false;
     }
 
     match /mesas/{mesaId} {
       allow read: if atendimento();
       allow create: if atendimento() && aberturaMesaValida(mesaId);
-      allow update: if atendimento() && resource.data.status == 'livre'
-        && mesaLivreAntes(mesaId) && aberturaMesaValida(mesaId);
-      allow update: if atendimento() && resource.data.status in ['ocupada', 'aguardando_pagamento']
-        && request.resource.data.status == 'livre' && liberacaoMesaValida(mesaId);
-      allow update: if atendimento() && resource.data.status in ['ocupada', 'aguardando_pagamento']
-        && request.resource.data.status in ['ocupada', 'aguardando_pagamento'] && alteracaoSituacaoMesaValida(mesaId);
+
+      allow update: if atendimento()
+        && resource.data.status == 'livre'
+        && mesaLivreAntes(mesaId)
+        && aberturaMesaValida(mesaId);
+
+      allow update: if atendimento()
+        && resource.data.status in ['ocupada', 'aguardando_pagamento']
+        && request.resource.data.status == 'livre'
+        && liberacaoMesaValida(mesaId);
+
+      allow update: if atendimento()
+        && resource.data.status in ['ocupada', 'aguardando_pagamento']
+        && request.resource.data.status in ['ocupada', 'aguardando_pagamento']
+        && alteracaoSituacaoMesaValida(mesaId);
+
       allow delete: if false;
     }
 
     match /comandas/{comandaId} {
       allow read: if atendimento();
       allow create: if atendimento() && aberturaComandaValida(comandaId);
-      allow update: if atendimento() && resource.data.status == 'aberta'
-        && request.resource.data.status == 'aberta' && atualizacaoConsumoValida(comandaId);
-      allow update: if atendimento() && request.resource.data.status == 'cancelada'
+
+      allow update: if atendimento()
+        && resource.data.status == 'aberta'
+        && request.resource.data.status == 'aberta'
+        && atualizacaoConsumoValida(comandaId);
+
+      allow update: if atendimento()
+        && request.resource.data.status == 'cancelada'
         && cancelamentoComandaValido(comandaId);
-      allow update: if atendimento() && request.resource.data.status in ['aberta', 'aguardando_pagamento']
-        && resource.data.status != request.resource.data.status && alteracaoSituacaoComandaValida(comandaId);
-      allow update: if atendimento() && resource.data.status == 'aguardando_pagamento'
-        && request.resource.data.status == 'paga' && pagamentoComandaValido(comandaId);
+
+      allow update: if atendimento()
+        && request.resource.data.status in ['aberta', 'aguardando_pagamento']
+        && resource.data.status != request.resource.data.status
+        && alteracaoSituacaoComandaValida(comandaId);
+
+      allow update: if atendimento()
+        && resource.data.status == 'aguardando_pagamento'
+        && request.resource.data.status == 'paga'
+        && pagamentoComandaValido(comandaId);
+
       allow delete: if false;
 
       match /lancamentos/{lancamentoId} {
@@ -782,6 +947,48 @@ service cloud.firestore {
       allow update: if entregadorAutenticado() && inicioEntregaValido();
       allow update: if entregadorAutenticado() && conclusaoEntregaValida();
       allow delete: if false;
+    }
+
+    match /configuracoes/caixa {
+      allow get: if atendimento();
+      allow list: if false;
+
+      allow create: if atendimento()
+        && aberturaCaixaValida();
+
+      allow update: if atendimento()
+        && resource.data.status == 'fechado'
+        && aberturaCaixaValida();
+
+      allow update: if atendimento()
+        && resource.data.status == 'aberto'
+        && request.resource.data.status == 'aberto'
+        && atualizacaoSaldoCaixaValida();
+
+      allow update: if atendimento()
+        && resource.data.status == 'aberto'
+        && request.resource.data.status == 'fechado'
+        && encerramentoEstadoCaixaValido();
+
+      allow delete: if false;
+    }
+
+    match /movimentosCaixa/{movimentoId} {
+      allow read: if atendimento();
+
+      allow create: if atendimento()
+        && novoMovimentoCaixaValido(movimentoId);
+
+      allow update, delete: if false;
+    }
+
+    match /caixas/{caixaId} {
+      allow read: if administrador();
+
+      allow create: if atendimento()
+        && arquivoCaixaValido(caixaId);
+
+      allow update, delete: if false;
     }
 
     match /{document=**} {
