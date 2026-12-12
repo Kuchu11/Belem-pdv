@@ -11,13 +11,16 @@ import {
   CheckCircle2,
   Plus,
   UserRound,
-  Users
+  Users,
+  Save
 } from 'lucide-react'
 import { observarTaxasEntrega } from '../services/taxasEntrega'
 import {
   buscarCliente,
   normalizarTelefone,
-  observarEnderecos
+  observarEnderecos,
+  cadastrarCliente,
+  cadastrarEndereco
 } from '../services/clientes'
 import formatCurrency from '../utils/formatCurrency'
 import './FinalizacaoPedido.css'
@@ -61,10 +64,12 @@ const clienteInicial = {
 function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   const dialogRef = useRef(null)
   const buscaRef = useRef(0)
+  const salvandoRef = useRef(false)
 
   const [tipo, setTipo] = useState('local')
   const [tipoCliente, setTipoCliente] = useState('avulso')
-  const [momentoPagamento, setMomentoPagamento] = useState('antecipado')
+  const [momentoPagamento, setMomentoPagamento] =
+    useState('antecipado')
 
   const [taxas, setTaxas] = useState([])
   const [regiaoId, setRegiaoId] = useState('')
@@ -74,13 +79,22 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   const [cliente, setCliente] = useState(clienteInicial)
   const [clienteEncontrado, setClienteEncontrado] = useState(null)
   const [buscandoCliente, setBuscandoCliente] = useState(false)
-  const [clienteNaoEncontrado, setClienteNaoEncontrado] = useState(false)
+  const [clienteNaoEncontrado, setClienteNaoEncontrado] =
+    useState(false)
   const [erroCliente, setErroCliente] = useState('')
 
   const [enderecos, setEnderecos] = useState([])
   const [enderecoId, setEnderecoId] = useState('')
-  const [carregandoEnderecos, setCarregandoEnderecos] = useState(false)
+  const [carregandoEnderecos, setCarregandoEnderecos] =
+    useState(false)
   const [erroEnderecos, setErroEnderecos] = useState('')
+
+  const [salvarCliente, setSalvarCliente] = useState(false)
+  const [salvarEndereco, setSalvarEndereco] = useState(false)
+  const [apelidoEndereco, setApelidoEndereco] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [mensagem, setMensagem] = useState('')
+  const [erroCadastro, setErroCadastro] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -168,6 +182,14 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
     0
   )
 
+  const podeSalvarEndereco =
+    identificado &&
+    Boolean(clienteEncontrado) &&
+    tipo === 'entrega' &&
+    !enderecoId &&
+    !carregandoEnderecos &&
+    !erroEnderecos
+
   function limparIdentificacao() {
     buscaRef.current += 1
 
@@ -180,10 +202,18 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
     setCarregandoEnderecos(false)
     setErroCliente('')
     setErroEnderecos('')
+    setSalvarCliente(false)
+    setSalvarEndereco(false)
+    setApelidoEndereco('')
+    setMensagem('')
+    setErroCadastro('')
   }
 
   function selecionarTipoCliente(novoTipo) {
-    if (novoTipo === tipoCliente) return
+    if (
+      novoTipo === tipoCliente ||
+      salvandoRef.current
+    ) return
 
     limparIdentificacao()
     setCliente(clienteInicial)
@@ -191,6 +221,11 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   }
 
   function alterarCliente(campo, valor) {
+    if (salvandoRef.current) return
+
+    setErroCadastro('')
+    setMensagem('')
+
     if (campo === 'telefone' && identificado) {
       limparIdentificacao()
 
@@ -213,7 +248,11 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   }
 
   async function pesquisarCliente() {
-    if (buscandoCliente || !identificado) return
+    if (
+      buscandoCliente ||
+      !identificado ||
+      salvandoRef.current
+    ) return
 
     limparIdentificacao()
 
@@ -228,12 +267,6 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
     try {
       const telefone = normalizarTelefone(cliente.telefone)
-
-      if (!/^\d{10,11}$/.test(telefone)) {
-        throw new Error(
-          'Informe um telefone válido com DDD.'
-        )
-      }
 
       const dados = await buscarCliente(telefone)
 
@@ -273,9 +306,135 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
     }
   }
 
+  async function salvarNovoCliente() {
+    if (
+      !identificado ||
+      !clienteNaoEncontrado ||
+      !salvarCliente ||
+      salvandoRef.current
+    ) return
+
+    setErroCadastro('')
+    setMensagem('')
+
+    if (!cliente.nome.trim()) {
+      setErroCadastro('Informe o nome do cliente.')
+      return
+    }
+
+    salvandoRef.current = true
+    setSalvando(true)
+
+    try {
+      const telefone = normalizarTelefone(cliente.telefone)
+
+      const novoCliente = await cadastrarCliente(
+        telefone,
+        cliente.nome
+      )
+
+      setClienteEncontrado(novoCliente)
+      setClienteNaoEncontrado(false)
+      setCarregandoEnderecos(true)
+      setSalvarCliente(false)
+
+      setCliente((anterior) => ({
+        ...anterior,
+        nome: novoCliente.nome,
+        telefone: novoCliente.telefone
+      }))
+
+      setMensagem('Cliente cadastrado com sucesso.')
+    } catch (error) {
+      setErroCadastro(
+        error.code
+          ? 'Não foi possível cadastrar o cliente.'
+          : error.message
+      )
+    } finally {
+      salvandoRef.current = false
+      setSalvando(false)
+    }
+  }
+
+  async function salvarNovoEndereco() {
+    if (
+      !podeSalvarEndereco ||
+      !salvarEndereco ||
+      salvandoRef.current
+    ) return
+
+    setErroCadastro('')
+    setMensagem('')
+
+    if (!apelidoEndereco.trim()) {
+      setErroCadastro(
+        'Informe uma identificação para o endereço.'
+      )
+      return
+    }
+
+    if (
+      !cliente.rua.trim() ||
+      !cliente.numero.trim() ||
+      !cliente.bairro.trim()
+    ) {
+      setErroCadastro(
+        'Preencha a rua, o número e o bairro.'
+      )
+      return
+    }
+
+    if (!taxaDisponivel) {
+      setErroCadastro(
+        'Selecione uma região de entrega disponível.'
+      )
+      return
+    }
+
+    salvandoRef.current = true
+    setSalvando(true)
+
+    try {
+      const referencia = await cadastrarEndereco(
+        clienteEncontrado.telefone,
+        {
+          apelido: apelidoEndereco,
+          cep: cliente.cep,
+          rua: cliente.rua,
+          numero: cliente.numero,
+          bairro: cliente.bairro,
+          complemento: cliente.complemento,
+          referencia: cliente.referencia,
+          regiaoId: regiaoSelecionada.id
+        }
+      )
+
+      setEnderecoId(referencia.id)
+      setSalvarEndereco(false)
+      setApelidoEndereco('')
+      setMensagem('Endereço cadastrado com sucesso.')
+    } catch (error) {
+      setErroCadastro(
+        error.code
+          ? 'Não foi possível salvar o endereço.'
+          : error.message
+      )
+    } finally {
+      salvandoRef.current = false
+      setSalvando(false)
+    }
+  }
+
   function selecionarEndereco(endereco) {
+    if (salvandoRef.current) return
+
     setEnderecoId(endereco.id)
     setRegiaoId(endereco.regiaoId || '')
+    setSalvarEndereco(false)
+    setApelidoEndereco('')
+    setErroCadastro('')
+    setMensagem('')
 
     setCliente((anterior) => ({
       ...anterior,
@@ -289,8 +448,14 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   }
 
   function informarOutroEndereco() {
+    if (salvandoRef.current) return
+
     setEnderecoId('')
     setRegiaoId('')
+    setSalvarEndereco(false)
+    setApelidoEndereco('')
+    setErroCadastro('')
+    setMensagem('')
 
     setCliente((anterior) => ({
       ...anterior,
@@ -299,11 +464,22 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   }
 
   function selecionarTipo(novoTipo) {
+    if (salvandoRef.current) return
+
     setTipo(novoTipo)
+    setSalvarEndereco(false)
+    setApelidoEndereco('')
+    setErroCadastro('')
 
     if (novoTipo === 'local') {
       setMomentoPagamento('antecipado')
     }
+  }
+
+  function fecharFinalizacao() {
+    if (salvandoRef.current) return
+
+    onFechar()
   }
 
   return (
@@ -313,7 +489,7 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
       aria-labelledby="finalizacao-titulo"
       onCancel={(event) => {
         event.preventDefault()
-        onFechar()
+        fecharFinalizacao()
       }}
     >
       <header className="pdv-modal-header">
@@ -327,7 +503,8 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
         <button
           className="pdv-icon-button"
-          onClick={onFechar}
+          onClick={fecharFinalizacao}
+          disabled={salvando}
           aria-label="Fechar finalização"
         >
           <X size={22} />
@@ -335,588 +512,707 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
       </header>
 
       <div className="pdv-modal-body finalizacao-body">
-        <section className="finalizacao-section">
-          <h3>Tipo de pedido</h3>
+        <fieldset
+          className="finalizacao-campos"
+          disabled={salvando}
+        >
+          <section className="finalizacao-section">
+            <h3>Tipo de pedido</h3>
 
-          <div className="finalizacao-tipos">
-            {tiposPedido.map(({ id, nome, icon: Icon }) => (
-              <button
-                key={id}
-                className={`finalizacao-tipo ${
-                  tipo === id ? 'selecionado' : ''
-                }`}
-                onClick={() => selecionarTipo(id)}
-                aria-pressed={tipo === id}
-              >
-                <Icon size={26} />
-                <span>{nome}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="finalizacao-section">
-          <h3>Identificação do cliente</h3>
-
-          <div className="finalizacao-tipos-cliente">
-            {tiposCliente.map(({
-              id,
-              nome,
-              descricao,
-              icon: Icon
-            }) => (
-              <button
-                key={id}
-                className={`finalizacao-tipo-cliente ${
-                  tipoCliente === id ? 'selecionado' : ''
-                }`}
-                onClick={() => selecionarTipoCliente(id)}
-                aria-pressed={tipoCliente === id}
-              >
-                <Icon size={24} />
-
-                <div>
-                  <strong>{nome}</strong>
-                  <span>{descricao}</span>
-                </div>
-
-                {tipoCliente === id && (
-                  <CheckCircle2 size={20} />
-                )}
-              </button>
-            ))}
-          </div>
-
-          {!identificado && (
-            <div className="finalizacao-cliente-avulso">
-              <CheckCircle2 size={20} />
-
-              <div>
-                <strong>Consumidor final</strong>
-
-                <span>
-                  {tipo === 'local'
-                    ? 'Nenhum cadastro necessário.'
-                    : 'Os dados serão utilizados apenas neste pedido.'}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {identificado && (
-            <>
-              <div className="finalizacao-busca-cliente">
-                <label className="finalizacao-campo">
-                  Telefone com DDD
-
-                  <input
-                    type="tel"
-                    placeholder="(85) 99999-9999"
-                    maxLength={20}
-                    value={cliente.telefone}
-                    onChange={(event) =>
-                      alterarCliente(
-                        'telefone',
-                        event.target.value
-                      )
-                    }
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        pesquisarCliente()
-                      }
-                    }}
-                  />
-                </label>
-
+            <div className="finalizacao-tipos">
+              {tiposPedido.map(({ id, nome, icon: Icon }) => (
                 <button
-                  className="finalizacao-buscar"
-                  onClick={pesquisarCliente}
-                  disabled={
-                    buscandoCliente ||
-                    !cliente.telefone.trim()
-                  }
+                  key={id}
+                  className={`finalizacao-tipo ${
+                    tipo === id ? 'selecionado' : ''
+                  }`}
+                  onClick={() => selecionarTipo(id)}
+                  aria-pressed={tipo === id}
                 >
-                  <Search size={20} />
-
-                  {buscandoCliente
-                    ? 'Buscando...'
-                    : 'Buscar'}
+                  <Icon size={26} />
+                  <span>{nome}</span>
                 </button>
-              </div>
+              ))}
+            </div>
+          </section>
 
-              {erroCliente && (
-                <div className="pdv-erro" role="alert">
-                  {erroCliente}
-                </div>
-              )}
+          <section className="finalizacao-section">
+            <h3>Identificação do cliente</h3>
 
-              {clienteEncontrado && (
-                <div
-                  className="finalizacao-cliente-encontrado"
-                  role="status"
+            <div className="finalizacao-tipos-cliente">
+              {tiposCliente.map(({
+                id,
+                nome,
+                descricao,
+                icon: Icon
+              }) => (
+                <button
+                  key={id}
+                  className={`finalizacao-tipo-cliente ${
+                    tipoCliente === id ? 'selecionado' : ''
+                  }`}
+                  onClick={() => selecionarTipoCliente(id)}
+                  aria-pressed={tipoCliente === id}
                 >
-                  <CheckCircle2 size={20} />
+                  <Icon size={24} />
 
                   <div>
-                    <strong>Cliente encontrado</strong>
-                    <span>Dados recuperados do cadastro.</span>
+                    <strong>{nome}</strong>
+                    <span>{descricao}</span>
                   </div>
-                </div>
-              )}
 
-              {clienteNaoEncontrado && (
-                <div
-                  className="finalizacao-cliente-novo"
-                  role="status"
-                >
-                  <strong>Novo cliente</strong>
+                  {tipoCliente === id && (
+                    <CheckCircle2 size={20} />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {!identificado && (
+              <div className="finalizacao-cliente-avulso">
+                <CheckCircle2 size={20} />
+
+                <div>
+                  <strong>Consumidor final</strong>
 
                   <span>
-                    Telefone ainda não cadastrado.
-                    Preencha os dados manualmente.
+                    {tipo === 'local'
+                      ? 'Nenhum cadastro necessário.'
+                      : 'Os dados serão utilizados apenas neste pedido.'}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {identificado && (
+              <>
+                <div className="finalizacao-busca-cliente">
+                  <label className="finalizacao-campo">
+                    Telefone com DDD
+
+                    <input
+                      type="tel"
+                      placeholder="(85) 99999-9999"
+                      maxLength={20}
+                      value={cliente.telefone}
+                      onChange={(event) =>
+                        alterarCliente(
+                          'telefone',
+                          event.target.value
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          pesquisarCliente()
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    className="finalizacao-buscar"
+                    onClick={pesquisarCliente}
+                    disabled={
+                      buscandoCliente ||
+                      !cliente.telefone.trim()
+                    }
+                  >
+                    <Search size={20} />
+
+                    {buscandoCliente
+                      ? 'Buscando...'
+                      : 'Buscar'}
+                  </button>
+                </div>
+
+                {erroCliente && (
+                  <div className="pdv-erro" role="alert">
+                    {erroCliente}
+                  </div>
+                )}
+
+                {clienteEncontrado && (
+                  <div
+                    className="finalizacao-cliente-encontrado"
+                    role="status"
+                  >
+                    <CheckCircle2 size={20} />
+
+                    <div>
+                      <strong>Cliente encontrado</strong>
+                      <span>Dados recuperados do cadastro.</span>
+                    </div>
+                  </div>
+                )}
+
+                {clienteNaoEncontrado && (
+                  <div
+                    className="finalizacao-cliente-novo"
+                    role="status"
+                  >
+                    <strong>Novo cliente</strong>
+
+                    <span>
+                      Telefone ainda não cadastrado.
+                      Preencha os dados manualmente.
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+
+            {(identificado || tipo !== 'local') && (
+              <label className="finalizacao-campo">
+                {tipo === 'retirada' && !identificado
+                  ? 'Nome para retirada (opcional)'
+                  : 'Nome do cliente'}
+
+                <input
+                  type="text"
+                  placeholder="Nome do cliente"
+                  maxLength={120}
+                  value={cliente.nome}
+                  readOnly={Boolean(clienteEncontrado)}
+                  disabled={buscandoCliente}
+                  onChange={(event) =>
+                    alterarCliente(
+                      'nome',
+                      event.target.value
+                    )
+                  }
+                />
+              </label>
+            )}
+
+            {!identificado && tipo === 'entrega' && (
+              <label className="finalizacao-campo">
+                Telefone para contato
+
+                <input
+                  type="tel"
+                  placeholder="(85) 99999-9999"
+                  maxLength={20}
+                  value={cliente.telefone}
+                  onChange={(event) =>
+                    alterarCliente(
+                      'telefone',
+                      event.target.value
+                    )
+                  }
+                />
+              </label>
+            )}
+
+            {identificado && clienteNaoEncontrado && (
+              <div className="finalizacao-cadastro-opcional">
+                <label className="finalizacao-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={salvarCliente}
+                    onChange={(event) => {
+                      setSalvarCliente(event.target.checked)
+                      setErroCadastro('')
+                    }}
+                  />
+
+                  <div>
+                    <strong>
+                      Salvar cliente para futuros pedidos
+                    </strong>
+
+                    <span>
+                      O cadastro não é obrigatório.
+                    </span>
+                  </div>
+                </label>
+
+                {salvarCliente && (
+                  <button
+                    className="pdv-primary"
+                    onClick={salvarNovoCliente}
+                    disabled={
+                      salvando ||
+                      !cliente.nome.trim()
+                    }
+                  >
+                    <Save size={18} />
+
+                    {salvando
+                      ? 'Salvando...'
+                      : 'Salvar cliente'}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {tipo === 'entrega' && (
+            <>
+              {identificado && clienteEncontrado && (
+                <section className="finalizacao-section">
+                  <h3>
+                    <MapPin size={20} />
+                    Endereços cadastrados
+                  </h3>
+
+                  {carregandoEnderecos ? (
+                    <p className="finalizacao-aviso">
+                      Carregando endereços...
+                    </p>
+                  ) : erroEnderecos ? (
+                    <div className="pdv-erro" role="alert">
+                      {erroEnderecos}
+                    </div>
+                  ) : enderecos.length === 0 ? (
+                    <p className="finalizacao-aviso">
+                      Nenhum endereço cadastrado.
+                      Informe o endereço abaixo.
+                    </p>
+                  ) : (
+                    <div className="finalizacao-enderecos-lista">
+                      {enderecos.map((endereco) => {
+                        const selecionado =
+                          enderecoId === endereco.id
+
+                        const regiao = regioesAtivas.find(
+                          (taxa) =>
+                            taxa.id === endereco.regiaoId
+                        )
+
+                        return (
+                          <button
+                            key={endereco.id}
+                            className={`finalizacao-endereco-card ${
+                              selecionado ? 'selecionado' : ''
+                            }`}
+                            onClick={() =>
+                              selecionarEndereco(endereco)
+                            }
+                            aria-pressed={selecionado}
+                          >
+                            <MapPin size={22} />
+
+                            <div>
+                              <strong>{endereco.apelido}</strong>
+
+                              <span>
+                                {endereco.rua}, {endereco.numero}
+                              </span>
+
+                              <span>{endereco.bairro}</span>
+
+                              <span className={
+                                regiao
+                                  ? 'finalizacao-taxa-confirmada'
+                                  : 'finalizacao-taxa'
+                              }>
+                                {regiao
+                                  ? `${regiao.nome} — ${
+                                      formatCurrency(
+                                        regiao.taxaCentavos
+                                      )
+                                    }`
+                                  : 'Selecione uma região ativa'}
+                              </span>
+                            </div>
+
+                            {selecionado && (
+                              <CheckCircle2 size={22} />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  <button
+                    className="finalizacao-outro-endereco"
+                    onClick={informarOutroEndereco}
+                  >
+                    <Plus size={18} />
+                    Informar outro endereço
+                  </button>
+                </section>
               )}
-            </>
-          )}
 
-          {(identificado || tipo !== 'local') && (
-            <label className="finalizacao-campo">
-              {tipo === 'retirada' && !identificado
-                ? 'Nome para retirada (opcional)'
-                : 'Nome do cliente'}
-
-              <input
-                type="text"
-                placeholder="Nome do cliente"
-                maxLength={120}
-                value={cliente.nome}
-                readOnly={Boolean(clienteEncontrado)}
-                disabled={buscandoCliente}
-                onChange={(event) =>
-                  alterarCliente(
-                    'nome',
-                    event.target.value
-                  )
-                }
-              />
-            </label>
-          )}
-
-          {!identificado && tipo === 'entrega' && (
-            <label className="finalizacao-campo">
-              Telefone para contato
-
-              <input
-                type="tel"
-                placeholder="(85) 99999-9999"
-                maxLength={20}
-                value={cliente.telefone}
-                onChange={(event) =>
-                  alterarCliente(
-                    'telefone',
-                    event.target.value
-                  )
-                }
-              />
-            </label>
-          )}
-        </section>
-
-        {tipo === 'entrega' && (
-          <>
-            {identificado && clienteEncontrado && (
               <section className="finalizacao-section">
                 <h3>
                   <MapPin size={20} />
-                  Endereços cadastrados
+                  Região de entrega
                 </h3>
 
-                {carregandoEnderecos ? (
-                  <p className="finalizacao-aviso">
-                    Carregando endereços...
-                  </p>
-                ) : erroEnderecos ? (
-                  <div className="pdv-erro" role="alert">
-                    {erroEnderecos}
-                  </div>
-                ) : enderecos.length === 0 ? (
-                  <p className="finalizacao-aviso">
-                    Nenhum endereço cadastrado.
-                    Informe o endereço abaixo.
-                  </p>
-                ) : (
-                  <div className="finalizacao-enderecos-lista">
-                    {enderecos.map((endereco) => {
-                      const selecionado =
-                        enderecoId === endereco.id
+                <label className="finalizacao-campo">
+                  Selecione a região
 
-                      const regiao = regioesAtivas.find(
-                        (taxa) => taxa.id === endereco.regiaoId
-                      )
-
-                      return (
-                        <button
-                          key={endereco.id}
-                          className={`finalizacao-endereco-card ${
-                            selecionado ? 'selecionado' : ''
-                          }`}
-                          onClick={() =>
-                            selecionarEndereco(endereco)
-                          }
-                          aria-pressed={selecionado}
-                        >
-                          <MapPin size={22} />
-
-                          <div>
-                            <strong>{endereco.apelido}</strong>
-
-                            <span>
-                              {endereco.rua}, {endereco.numero}
-                            </span>
-
-                            <span>{endereco.bairro}</span>
-
-                            <span className={
-                              regiao
-                                ? 'finalizacao-taxa-confirmada'
-                                : 'finalizacao-taxa'
-                            }>
-                              {regiao
-                                ? `${regiao.nome} — ${
-                                    formatCurrency(
-                                      regiao.taxaCentavos
-                                    )
-                                  }`
-                                : 'Selecione uma região ativa'}
-                            </span>
-                          </div>
-
-                          {selecionado && (
-                            <CheckCircle2 size={22} />
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                <button
-                  className="finalizacao-outro-endereco"
-                  onClick={informarOutroEndereco}
-                >
-                  <Plus size={18} />
-                  Informar outro endereço
-                </button>
-              </section>
-            )}
-
-            <section className="finalizacao-section">
-              <h3>
-                <MapPin size={20} />
-                Região de entrega
-              </h3>
-
-              <label className="finalizacao-campo">
-                Selecione a região
-
-                <select
-                  value={regiaoSelecionada?.id || ''}
-                  onChange={(event) => {
-                    setRegiaoId(event.target.value)
-                    setEnderecoId('')
-                  }}
-                  disabled={
-                    carregandoTaxas ||
-                    Boolean(erroTaxas) ||
-                    regioesAtivas.length === 0
-                  }
-                >
-                  <option value="">
-                    {carregandoTaxas
-                      ? 'Carregando regiões...'
-                      : 'Selecione uma região'}
-                  </option>
-
-                  {regioesAtivas.map((regiao) => (
-                    <option
-                      key={regiao.id}
-                      value={regiao.id}
-                    >
-                      {regiao.nome} — {
-                        regiao.taxaCentavos === 0
-                          ? 'Grátis'
-                          : formatCurrency(regiao.taxaCentavos)
-                      }
+                  <select
+                    value={regiaoSelecionada?.id || ''}
+                    onChange={(event) => {
+                      setRegiaoId(event.target.value)
+                      setEnderecoId('')
+                      setErroCadastro('')
+                      setMensagem('')
+                    }}
+                    disabled={
+                      carregandoTaxas ||
+                      Boolean(erroTaxas) ||
+                      regioesAtivas.length === 0
+                    }
+                  >
+                    <option value="">
+                      {carregandoTaxas
+                        ? 'Carregando regiões...'
+                        : 'Selecione uma região'}
                     </option>
-                  ))}
-                </select>
-              </label>
 
-              {erroTaxas && (
-                <div className="pdv-erro" role="alert">
-                  {erroTaxas}
-                </div>
-              )}
+                    {regioesAtivas.map((regiao) => (
+                      <option
+                        key={regiao.id}
+                        value={regiao.id}
+                      >
+                        {regiao.nome} — {
+                          regiao.taxaCentavos === 0
+                            ? 'Grátis'
+                            : formatCurrency(regiao.taxaCentavos)
+                        }
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              {!carregandoTaxas &&
-                !erroTaxas &&
-                regioesAtivas.length === 0 && (
+                {erroTaxas && (
                   <div className="pdv-erro" role="alert">
-                    Nenhuma região disponível para entrega.
+                    {erroTaxas}
                   </div>
                 )}
 
-              {!carregandoTaxas &&
-                !erroTaxas &&
-                regiaoId &&
-                !regiaoSelecionada && (
-                  <div className="pdv-erro" role="alert">
-                    A região selecionada não está disponível.
-                    Selecione outra região.
-                  </div>
-                )}
-
-              {taxaDisponivel && (
-                <div className="finalizacao-regiao-resumo">
-                  <div>
-                    <MapPin size={20} />
-
-                    <div>
-                      <strong>
-                        {regiaoSelecionada.nome}
-                      </strong>
-
-                      <span>Entrega disponível</span>
+                {!carregandoTaxas &&
+                  !erroTaxas &&
+                  regioesAtivas.length === 0 && (
+                    <div className="pdv-erro" role="alert">
+                      Nenhuma região disponível para entrega.
                     </div>
+                  )}
+
+                {!carregandoTaxas &&
+                  !erroTaxas &&
+                  regiaoId &&
+                  !regiaoSelecionada && (
+                    <div className="pdv-erro" role="alert">
+                      A região selecionada não está disponível.
+                      Selecione outra região.
+                    </div>
+                  )}
+
+                {taxaDisponivel && (
+                  <div className="finalizacao-regiao-resumo">
+                    <div>
+                      <MapPin size={20} />
+
+                      <div>
+                        <strong>
+                          {regiaoSelecionada.nome}
+                        </strong>
+
+                        <span>Entrega disponível</span>
+                      </div>
+                    </div>
+
+                    <strong>
+                      {taxaEntrega === 0
+                        ? 'Grátis'
+                        : formatCurrency(taxaEntrega)}
+                    </strong>
                   </div>
+                )}
+              </section>
 
-                  <strong>
-                    {taxaEntrega === 0
-                      ? 'Grátis'
-                      : formatCurrency(taxaEntrega)}
-                  </strong>
+              <section className="finalizacao-section">
+                <h3>Endereço de entrega</h3>
+
+                <label className="finalizacao-campo">
+                  CEP (opcional)
+
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="00000-000"
+                    maxLength={9}
+                    value={cliente.cep}
+                    onChange={(event) =>
+                      alterarCliente(
+                        'cep',
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <div className="finalizacao-endereco">
+                  <label className="finalizacao-campo">
+                    Rua
+
+                    <input
+                      type="text"
+                      placeholder="Nome da rua"
+                      maxLength={150}
+                      value={cliente.rua}
+                      onChange={(event) =>
+                        alterarCliente(
+                          'rua',
+                          event.target.value
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="finalizacao-campo">
+                    Número
+
+                    <input
+                      type="text"
+                      placeholder="Nº"
+                      maxLength={20}
+                      value={cliente.numero}
+                      onChange={(event) =>
+                        alterarCliente(
+                          'numero',
+                          event.target.value
+                        )
+                      }
+                    />
+                  </label>
                 </div>
-              )}
-            </section>
 
-            <section className="finalizacao-section">
-              <h3>Endereço de entrega</h3>
-
-              <label className="finalizacao-campo">
-                CEP (opcional)
-
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="00000-000"
-                  maxLength={9}
-                  value={cliente.cep}
-                  onChange={(event) =>
-                    alterarCliente(
-                      'cep',
-                      event.target.value
-                    )
-                  }
-                />
-              </label>
-
-              <div className="finalizacao-endereco">
                 <label className="finalizacao-campo">
-                  Rua
+                  Bairro
 
                   <input
                     type="text"
-                    placeholder="Nome da rua"
+                    placeholder="Informe o bairro"
+                    maxLength={100}
+                    value={cliente.bairro}
+                    onChange={(event) =>
+                      alterarCliente(
+                        'bairro',
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="finalizacao-campo">
+                  Complemento
+
+                  <input
+                    type="text"
+                    placeholder="Casa, apartamento..."
+                    maxLength={120}
+                    value={cliente.complemento}
+                    onChange={(event) =>
+                      alterarCliente(
+                        'complemento',
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="finalizacao-campo">
+                  Ponto de referência
+
+                  <input
+                    type="text"
+                    placeholder="Ex.: Próximo à praça"
                     maxLength={150}
-                    value={cliente.rua}
+                    value={cliente.referencia}
                     onChange={(event) =>
                       alterarCliente(
-                        'rua',
+                        'referencia',
                         event.target.value
                       )
                     }
                   />
                 </label>
 
-                <label className="finalizacao-campo">
-                  Número
+                {podeSalvarEndereco && (
+                  <div className="finalizacao-cadastro-opcional">
+                    <label className="finalizacao-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={salvarEndereco}
+                        onChange={(event) => {
+                          setSalvarEndereco(event.target.checked)
+                          setErroCadastro('')
+                        }}
+                      />
 
-                  <input
-                    type="text"
-                    placeholder="Nº"
-                    maxLength={20}
-                    value={cliente.numero}
-                    onChange={(event) =>
-                      alterarCliente(
-                        'numero',
-                        event.target.value
-                      )
-                    }
-                  />
-                </label>
-              </div>
+                      <div>
+                        <strong>
+                          Salvar este endereço
+                        </strong>
 
-              <label className="finalizacao-campo">
-                Bairro
+                        <span>
+                          Disponibilizar para futuros pedidos.
+                        </span>
+                      </div>
+                    </label>
 
-                <input
-                  type="text"
-                  placeholder="Informe o bairro"
-                  maxLength={100}
-                  value={cliente.bairro}
-                  onChange={(event) =>
-                    alterarCliente(
-                      'bairro',
-                      event.target.value
-                    )
-                  }
-                />
-              </label>
+                    {salvarEndereco && (
+                      <>
+                        <label className="finalizacao-campo">
+                          Identificação do endereço
 
-              <label className="finalizacao-campo">
-                Complemento
+                          <input
+                            type="text"
+                            placeholder="Ex.: Casa ou Trabalho"
+                            maxLength={40}
+                            value={apelidoEndereco}
+                            onChange={(event) =>
+                              setApelidoEndereco(event.target.value)
+                            }
+                          />
+                        </label>
 
-                <input
-                  type="text"
-                  placeholder="Casa, apartamento..."
-                  maxLength={120}
-                  value={cliente.complemento}
-                  onChange={(event) =>
-                    alterarCliente(
-                      'complemento',
-                      event.target.value
-                    )
-                  }
-                />
-              </label>
+                        <button
+                          className="pdv-primary"
+                          onClick={salvarNovoEndereco}
+                          disabled={salvando}
+                        >
+                          <Save size={18} />
 
-              <label className="finalizacao-campo">
-                Ponto de referência
+                          {salvando
+                            ? 'Salvando...'
+                            : 'Salvar endereço'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
 
-                <input
-                  type="text"
-                  placeholder="Ex.: Próximo à praça"
-                  maxLength={150}
-                  value={cliente.referencia}
-                  onChange={(event) =>
-                    alterarCliente(
-                      'referencia',
-                      event.target.value
-                    )
-                  }
-                />
-              </label>
-            </section>
-          </>
-        )}
-
-        <section className="finalizacao-section">
-          <h3>
-            <Wallet size={20} />
-            Pagamento
-          </h3>
-
-          {tipo === 'local' ? (
-            <div className="finalizacao-pagamento-info">
-              Pagamento no balcão
-            </div>
-          ) : (
-            <div className="finalizacao-pagamento-opcoes">
-              <button
-                className={`pdv-opcao ${
-                  momentoPagamento === 'antecipado'
-                    ? 'selecionada'
-                    : ''
-                }`}
-                onClick={() =>
-                  setMomentoPagamento('antecipado')
-                }
-                aria-pressed={
-                  momentoPagamento === 'antecipado'
-                }
-              >
-                Pagamento antecipado
-              </button>
-
-              <button
-                className={`pdv-opcao ${
-                  momentoPagamento === 'recebimento'
-                    ? 'selecionada'
-                    : ''
-                }`}
-                onClick={() =>
-                  setMomentoPagamento('recebimento')
-                }
-                aria-pressed={
-                  momentoPagamento === 'recebimento'
-                }
-              >
-                {tipo === 'entrega'
-                  ? 'Pagamento na entrega'
-                  : 'Pagamento na retirada'}
-              </button>
+          {erroCadastro && (
+            <div className="pdv-erro" role="alert">
+              {erroCadastro}
             </div>
           )}
-        </section>
 
-        <section className="finalizacao-section">
-          <h3>Resumo do pedido</h3>
+          {mensagem && (
+            <div className="finalizacao-cliente-encontrado" role="status">
+              <CheckCircle2 size={20} />
+              <strong>{mensagem}</strong>
+            </div>
+          )}
 
-          <div className="finalizacao-identificacao-resumo">
-            <UserRound size={18} />
+          <section className="finalizacao-section">
+            <h3>
+              <Wallet size={20} />
+              Pagamento
+            </h3>
 
-            <span>Cliente:</span>
+            {tipo === 'local' ? (
+              <div className="finalizacao-pagamento-info">
+                Pagamento no balcão
+              </div>
+            ) : (
+              <div className="finalizacao-pagamento-opcoes">
+                <button
+                  className={`pdv-opcao ${
+                    momentoPagamento === 'antecipado'
+                      ? 'selecionada'
+                      : ''
+                  }`}
+                  onClick={() =>
+                    setMomentoPagamento('antecipado')
+                  }
+                  aria-pressed={
+                    momentoPagamento === 'antecipado'
+                  }
+                >
+                  Pagamento antecipado
+                </button>
 
-            <strong>
-              {tipo === 'local' && !identificado
-                ? 'Consumidor final'
-                : cliente.nome.trim() || 'Consumidor final'}
-            </strong>
-          </div>
+                <button
+                  className={`pdv-opcao ${
+                    momentoPagamento === 'recebimento'
+                      ? 'selecionada'
+                      : ''
+                  }`}
+                  onClick={() =>
+                    setMomentoPagamento('recebimento')
+                  }
+                  aria-pressed={
+                    momentoPagamento === 'recebimento'
+                  }
+                >
+                  {tipo === 'entrega'
+                    ? 'Pagamento na entrega'
+                    : 'Pagamento na retirada'}
+                </button>
+              </div>
+            )}
+          </section>
 
-          <div className="finalizacao-resumo">
-            {carrinho.map((item) => (
-              <article
-                key={item.chave}
-                className="finalizacao-item"
-              >
-                <div className="finalizacao-item-header">
-                  <strong>
-                    {item.quantidade}× {item.nome}
-                  </strong>
+          <section className="finalizacao-section">
+            <h3>Resumo do pedido</h3>
 
-                  <strong>
-                    {formatCurrency(
-                      item.precoUnitarioCentavos *
-                      item.quantidade
-                    )}
-                  </strong>
-                </div>
+            <div className="finalizacao-identificacao-resumo">
+              <UserRound size={18} />
 
-                {item.opcoes.map((opcao) => (
-                  <p
-                    key={`${opcao.grupoId}-${opcao.opcaoId}`}
-                  >
-                    {opcao.grupoNome}: {opcao.nome}
-                  </p>
-                ))}
+              <span>Cliente:</span>
 
-                {item.observacao && (
-                  <p className="pdv-item-observacao">
-                    Obs.: {item.observacao}
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-        </section>
+              <strong>
+                {tipo === 'local' && !identificado
+                  ? 'Consumidor final'
+                  : cliente.nome.trim() || 'Consumidor final'}
+              </strong>
+            </div>
 
-        <p className="finalizacao-aviso">
-          Registro de pedidos em desenvolvimento.
-          Nenhuma venda será registrada nesta etapa.
-        </p>
+            <div className="finalizacao-resumo">
+              {carrinho.map((item) => (
+                <article
+                  key={item.chave}
+                  className="finalizacao-item"
+                >
+                  <div className="finalizacao-item-header">
+                    <strong>
+                      {item.quantidade}× {item.nome}
+                    </strong>
+
+                    <strong>
+                      {formatCurrency(
+                        item.precoUnitarioCentavos *
+                        item.quantidade
+                      )}
+                    </strong>
+                  </div>
+
+                  {item.opcoes.map((opcao) => (
+                    <p
+                      key={`${opcao.grupoId}-${opcao.opcaoId}`}
+                    >
+                      {opcao.grupoNome}: {opcao.nome}
+                    </p>
+                  ))}
+
+                  {item.observacao && (
+                    <p className="pdv-item-observacao">
+                      Obs.: {item.observacao}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <p className="finalizacao-aviso">
+            O cadastro de clientes e endereços está disponível.
+            O registro definitivo dos pedidos ainda está
+            em desenvolvimento.
+          </p>
+        </fieldset>
       </div>
 
       <footer className="pdv-modal-footer">
@@ -964,7 +1260,8 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
         <button
           className="pdv-limpar"
-          onClick={onFechar}
+          onClick={fecharFinalizacao}
+          disabled={salvando}
         >
           <ArrowLeft size={18} />
           Voltar ao carrinho

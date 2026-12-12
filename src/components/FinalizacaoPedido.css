@@ -551,3 +551,86 @@
     padding: 12px;
   }
 }
+.finalizacao-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.finalizacao-cadastro-opcional {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.finalizacao-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.finalizacao-checkbox input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.finalizacao-checkbox > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.finalizacao-checkbox strong {
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.finalizacao-checkbox span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.finalizacao-cadastro-opcional .pdv-primary {
+  width: 100%;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.finalizacao-campos:disabled {
+  opacity: 0.7;
+}
+
+.finalizacao-campos:disabled button,
+.finalizacao-campos:disabled input,
+.finalizacao-campos:disabled select {
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .finalizacao-cadastro-opcional {
+    padding: 12px;
+  }
+
+  .finalizacao-checkbox strong {
+    font-size: 12px;
+  }
+
+  .finalizacao-checkbox span {
+    font-size: 11px;
+  }
+}
