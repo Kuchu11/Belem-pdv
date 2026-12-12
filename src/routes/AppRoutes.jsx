@@ -1,9 +1,7 @@
 import { Routes, Route, Navigate, Link } from 'react-router-dom'
 import {
-  Settings,
   LayoutDashboard,
-  LockKeyhole,
-  Wallet
+  LockKeyhole
 } from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import Pdv from '../pages/Pdv'
@@ -18,6 +16,7 @@ import Pedidos from '../pages/Pedidos'
 import Entregas from '../pages/Entregas'
 import Financeiro from '../pages/Financeiro'
 import Caixa from '../pages/Caixa'
+import Configuracoes from '../pages/Configuracoes'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -35,25 +34,6 @@ async function sair() {
   } catch {
     window.alert('Não foi possível sair. Tente novamente.')
   }
-}
-
-function ConfiguracoesAtendimento() {
-  return (
-    <div className="session-area">
-      <PagePlaceholder
-        title="Configurações"
-        description="Configurações do sistema e impressora"
-        icon={Settings}
-      />
-
-      <div className="session-actions">
-        <Link className="login-button" to="/caixa">
-          <Wallet size={20} />
-          Controle de caixa
-        </Link>
-      </div>
-    </div>
-  )
 }
 
 function AreaInicial({
@@ -108,6 +88,13 @@ function AreaInicial({
             <Link className="login-button" to="/caixa">
               Controle de caixa
             </Link>
+
+            <Link
+              className="login-button"
+              to="/configuracoes"
+            >
+              Configurar impressora
+            </Link>
           </>
         )}
 
@@ -146,6 +133,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+
         <Route
           path="*"
           element={<Navigate to="/login" replace />}
@@ -192,8 +180,11 @@ function AppRoutes() {
         }
       >
         <Route path="/pdv" element={<Pdv />} />
+
         <Route path="/mesas" element={<Mesas />} />
+
         <Route path="/pedidos" element={<Pedidos />} />
+
         <Route path="/clientes" element={<Clientes />} />
 
         <Route
@@ -203,7 +194,7 @@ function AppRoutes() {
 
         <Route
           path="/configuracoes"
-          element={<ConfiguracoesAtendimento />}
+          element={<Configuracoes />}
         />
       </Route>
 

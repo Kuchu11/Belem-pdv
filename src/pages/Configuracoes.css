@@ -1,0 +1,226 @@
+.configuracoes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.configuracoes-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 27px;
+}
+
+.configuracoes-heading h1 svg,
+.configuracoes-painel h2 svg {
+  color: var(--color-error);
+}
+
+.configuracoes-heading p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.configuracoes-painel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.configuracoes-painel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+}
+
+.configuracoes-nota {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.configuracoes-impressora {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.configuracoes-impressora > svg {
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+
+.configuracoes-impressora > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.configuracoes-impressora span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.configuracoes-impressora strong {
+  font-size: 17px;
+}
+
+.configuracoes-impressora span.configuracoes-conectada {
+  color: var(--color-success);
+}
+
+.configuracoes-impressora span.configuracoes-desconectada {
+  color: var(--color-warning);
+}
+
+.configuracoes-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.configuracoes-campo select {
+  width: 100%;
+  min-height: 48px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--color-background);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color-scheme: dark;
+  font-size: 14px;
+}
+
+.configuracoes-botao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 16px;
+  background: var(--color-background);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.configuracoes-botao:hover {
+  border-color: var(--color-primary);
+}
+
+.configuracoes-botao.primario {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.configuracoes-botao.perigo {
+  color: var(--color-error);
+  border-color: #991b1b;
+}
+
+.configuracoes-botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.configuracoes-aviso,
+.configuracoes-erro,
+.configuracoes-sucesso {
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.configuracoes-aviso {
+  color: #fde68a;
+  background: #422006;
+  border-color: #854d0e;
+}
+
+.configuracoes-erro {
+  color: #fca5a5;
+  background: #450a0a;
+  border-color: #991b1b;
+}
+
+.configuracoes-sucesso {
+  color: #86efac;
+  background: #052e16;
+  border-color: #166534;
+}
+
+.configuracoes-atalho {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.configuracoes-atalho:hover {
+  border-color: var(--color-primary);
+}
+
+.configuracoes-atalho > svg:first-child {
+  color: var(--color-error);
+}
+
+.configuracoes-atalho > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.configuracoes-atalho span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .configuracoes-page {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .configuracoes-heading h1 {
+    font-size: 23px;
+  }
+
+  .configuracoes-painel {
+    padding: 16px;
+  }
+
+  .configuracoes-botao {
+    font-size: 13px;
+  }
+}

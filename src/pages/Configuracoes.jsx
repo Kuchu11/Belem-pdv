@@ -1,0 +1,359 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Settings,
+  Printer,
+  Bluetooth,
+  BluetoothOff,
+  Search,
+  RefreshCw,
+  Wallet,
+  ChevronRight,
+  Trash2
+} from 'lucide-react'
+import {
+  bluetoothDisponivel,
+  obterImpressoraSalva,
+  listarImpressoras,
+  conectarImpressora,
+  desconectarImpressora,
+  esquecerImpressora,
+  consultarEstadoImpressora,
+  imprimirTeste
+} from '../services/impressora'
+import './Configuracoes.css'
+
+function Configuracoes() {
+  const processandoRef = useRef(false)
+
+  const [salva, setSalva] = useState(obterImpressoraSalva)
+  const [dispositivos, setDispositivos] = useState([])
+  const [selecionado, setSelecionado] = useState('')
+  const [conectado, setConectado] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const [mensagem, setMensagem] = useState('')
+
+  const disponivel = bluetoothDisponivel()
+
+  useEffect(() => {
+    if (!disponivel) return
+
+    let ativo = true
+
+    consultarEstadoImpressora()
+      .then((estado) => {
+        if (!ativo) return
+
+        setConectado(
+          estado.conectado &&
+          estado.mac === obterImpressoraSalva()?.mac
+        )
+      })
+      .catch(() => {
+        if (ativo) setConectado(false)
+      })
+
+    return () => {
+      ativo = false
+    }
+  }, [disponivel])
+
+  async function executar(operacao) {
+    if (!disponivel || processandoRef.current) return
+
+    processandoRef.current = true
+
+    setOcupado(true)
+    setErro('')
+    setMensagem('')
+
+    try {
+      await operacao()
+    } catch (error) {
+      setErro(
+        error.message ||
+        'Não foi possível realizar a operação.'
+      )
+    } finally {
+      try {
+        const estado = await consultarEstadoImpressora()
+
+        setConectado(
+          estado.conectado &&
+          estado.mac === obterImpressoraSalva()?.mac
+        )
+      } catch {
+        setConectado(false)
+      }
+
+      processandoRef.current = false
+      setOcupado(false)
+    }
+  }
+
+  function buscar() {
+    executar(async () => {
+      setDispositivos([])
+      setSelecionado('')
+
+      const dados = await listarImpressoras()
+
+      setDispositivos(dados)
+
+      const preferida = dados.find(
+        (item) => item.mac === salva?.mac
+      )
+
+      if (preferida) {
+        setSelecionado(preferida.mac)
+      }
+
+      setMensagem(
+        dados.length > 0
+          ? 'Selecione sua impressora.'
+          : 'Nenhum dispositivo pareado encontrado.'
+      )
+    })
+  }
+
+  function conectar() {
+    executar(async () => {
+      const impressora = dispositivos.find(
+        (item) => item.mac === selecionado
+      ) || (
+        selecionado === salva?.mac ? salva : null
+      )
+
+      if (!impressora) {
+        throw new Error('Selecione uma impressora.')
+      }
+
+      const dados = await conectarImpressora(impressora)
+
+      setSalva(dados)
+      setMensagem('Conexão Bluetooth estabelecida.')
+    })
+  }
+
+  function reconectar() {
+    executar(async () => {
+      if (!salva) return
+
+      const dados = await conectarImpressora(salva)
+
+      setSalva(dados)
+      setMensagem('Conexão Bluetooth estabelecida.')
+    })
+  }
+
+  function desconectar() {
+    executar(async () => {
+      await desconectarImpressora()
+
+      setMensagem('Impressora desconectada.')
+    })
+  }
+
+  function esquecer() {
+    if (!window.confirm(
+      'Deseja remover a impressora salva neste aparelho?'
+    )) return
+
+    executar(async () => {
+      await esquecerImpressora()
+
+      setSalva(null)
+      setSelecionado('')
+      setMensagem('Configuração da impressora removida.')
+    })
+  }
+
+  function testar() {
+    executar(async () => {
+      await imprimirTeste()
+
+      setMensagem(
+        'Dados enviados. Confira a impressão no papel.'
+      )
+    })
+  }
+
+  return (
+    <main className="configuracoes-page">
+      <header className="configuracoes-heading">
+        <h1>
+          <Settings size={28} />
+          Configurações
+        </h1>
+
+        <p>Preferências e equipamentos do PDV.</p>
+      </header>
+
+      <section className="configuracoes-painel">
+        <h2>
+          <Printer size={24} />
+          Impressora Bluetooth
+        </h2>
+
+        <p className="configuracoes-nota">
+          Ligue a RP Printer e realize o pareamento
+          nas configurações de Bluetooth do Android.
+        </p>
+
+        <div className="configuracoes-impressora">
+          <Bluetooth size={30} />
+
+          <div>
+            <span>Impressora salva</span>
+
+            <strong>
+              {salva?.nome || 'Nenhuma selecionada'}
+            </strong>
+
+            {salva && <span>{salva.mac}</span>}
+
+            <span className={
+              conectado
+                ? 'configuracoes-conectada'
+                : 'configuracoes-desconectada'
+            }>
+              {!disponivel
+                ? 'Bluetooth nativo indisponível'
+                : conectado
+                  ? 'Conexão estabelecida'
+                  : 'Desconectada'}
+            </span>
+          </div>
+        </div>
+
+        {!disponivel && (
+          <p className="configuracoes-aviso">
+            A impressão Bluetooth funciona no aplicativo
+            Android. No navegador, esta função permanece
+            indisponível.
+          </p>
+        )}
+
+        <button
+          type="button"
+          className="configuracoes-botao"
+          onClick={buscar}
+          disabled={ocupado || !disponivel}
+        >
+          <Search size={19} />
+
+          {ocupado
+            ? 'Processando...'
+            : 'Buscar dispositivos pareados'}
+        </button>
+
+        {dispositivos.length > 0 && (
+          <>
+            <label className="configuracoes-campo">
+              Dispositivos encontrados
+
+              <select
+                value={selecionado}
+                onChange={(event) =>
+                  setSelecionado(event.target.value)
+                }
+                disabled={ocupado}
+              >
+                <option value="">Selecione a impressora</option>
+
+                {dispositivos.map((item) => (
+                  <option key={item.mac} value={item.mac}>
+                    {item.nome} ({item.mac})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              className="configuracoes-botao primario"
+              onClick={conectar}
+              disabled={ocupado || !selecionado}
+            >
+              <Bluetooth size={20} />
+              Conectar impressora
+            </button>
+          </>
+        )}
+
+        {salva && (
+          <>
+            <button
+              type="button"
+              className="configuracoes-botao"
+              onClick={reconectar}
+              disabled={ocupado || !disponivel}
+            >
+              <RefreshCw size={19} />
+              Reconectar impressora salva
+            </button>
+
+            <button
+              type="button"
+              className="configuracoes-botao primario"
+              onClick={testar}
+              disabled={ocupado || !disponivel}
+            >
+              <Printer size={20} />
+              Imprimir teste
+            </button>
+
+            <button
+              type="button"
+              className="configuracoes-botao"
+              onClick={desconectar}
+              disabled={ocupado || !disponivel}
+            >
+              <BluetoothOff size={19} />
+              Desconectar
+            </button>
+
+            <button
+              type="button"
+              className="configuracoes-botao perigo"
+              onClick={esquecer}
+              disabled={ocupado || !disponivel}
+            >
+              <Trash2 size={19} />
+              Esquecer impressora
+            </button>
+          </>
+        )}
+
+        {erro && (
+          <p className="configuracoes-erro" role="alert">
+            {erro}
+          </p>
+        )}
+
+        {mensagem && (
+          <p className="configuracoes-sucesso" role="status">
+            {mensagem}
+          </p>
+        )}
+      </section>
+
+      <Link
+        className="configuracoes-atalho"
+        to="/caixa"
+      >
+        <Wallet size={24} />
+
+        <div>
+          <strong>Controle de caixa</strong>
+          <span>Abertura, fechamento e movimentações</span>
+        </div>
+
+        <ChevronRight size={20} />
+      </Link>
+    </main>
+  )
+}
+
+export default Configuracoes
