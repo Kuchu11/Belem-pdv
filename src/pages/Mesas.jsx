@@ -429,6 +429,12 @@ function Mesas() {
                 salvando ||
                 configurando
 
+              const possuiComanda =
+                mesa.comandaId &&
+                ['ocupada', 'aguardando_pagamento'].includes(
+                  mesa.status
+                )
+
               return (
                 <article
                   key={mesa.id}
@@ -465,16 +471,15 @@ function Mesas() {
                     </button>
                   )}
 
-                  {mesa.status === 'ocupada' &&
-                    mesa.comandaId && (
-                      <ResumoComandaMesa
-                        key={mesa.comandaId}
-                        mesa={mesa}
-                        bloqueado={bloqueado}
-                        processando={processando}
-                        onCancelar={cancelarAtendimento}
-                      />
-                    )}
+                  {possuiComanda && (
+                    <ResumoComandaMesa
+                      key={mesa.comandaId}
+                      mesa={mesa}
+                      bloqueado={bloqueado}
+                      processando={processando}
+                      onCancelar={cancelarAtendimento}
+                    />
+                  )}
                 </article>
               )
             })}

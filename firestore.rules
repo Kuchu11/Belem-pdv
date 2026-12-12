@@ -328,6 +328,59 @@ service cloud.firestore {
         );
     }
 
+    function transicaoComandaValida(antes, depois) {
+      return (
+          antes.status == 'aberta'
+          && depois.status == 'aguardando_pagamento'
+          && antes.get('totalItens', 0) > 0
+        )
+        || (
+          antes.status == 'aguardando_pagamento'
+          && depois.status == 'aberta'
+        );
+    }
+
+    function statusMesaCorrespondente(statusComanda) {
+      return statusComanda == 'aberta'
+        ? 'ocupada'
+        : 'aguardando_pagamento';
+    }
+
+    function alteracaoSituacaoComandaValida(comandaId) {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let mesaAntes = get(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
+      let mesaDepois = getAfter(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
+
+      return transicaoComandaValida(antes, depois)
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status',
+          'situacaoAlteradaPor',
+          'situacaoAlteradaEm'
+        ])
+        && depois.situacaoAlteradaPor == request.auth.uid
+        && depois.situacaoAlteradaEm == request.time
+        && mesaAntes.comandaId == comandaId
+        && mesaDepois.comandaId == comandaId
+        && mesaAntes.status == statusMesaCorrespondente(antes.status)
+        && mesaDepois.status == statusMesaCorrespondente(depois.status);
+    }
+
+    function alteracaoSituacaoMesaValida(mesaId) {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let comandaId = antes.comandaId;
+      let comandaAntes = get(/databases/$(database)/documents/comandas/$(comandaId)).data;
+      let comandaDepois = getAfter(/databases/$(database)/documents/comandas/$(comandaId)).data;
+
+      return depois.diff(antes).affectedKeys().hasOnly(['status'])
+        && comandaAntes.mesaId == mesaId
+        && comandaDepois.mesaId == mesaId
+        && transicaoComandaValida(comandaAntes, comandaDepois)
+        && antes.status == statusMesaCorrespondente(comandaAntes.status)
+        && depois.status == statusMesaCorrespondente(comandaDepois.status);
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -397,13 +450,19 @@ service cloud.firestore {
         && aberturaMesaValida(mesaId);
 
       allow update: if atendimento()
-        && (
-          (
-            mesaLivreAntes(mesaId)
-            && aberturaMesaValida(mesaId)
-          )
-          || cancelamentoMesaValido(mesaId)
-        );
+        && resource.data.status == 'livre'
+        && mesaLivreAntes(mesaId)
+        && aberturaMesaValida(mesaId);
+
+      allow update: if atendimento()
+        && resource.data.status == 'ocupada'
+        && request.resource.data.status == 'livre'
+        && cancelamentoMesaValido(mesaId);
+
+      allow update: if atendimento()
+        && resource.data.status in ['ocupada', 'aguardando_pagamento']
+        && request.resource.data.status in ['ocupada', 'aguardando_pagamento']
+        && alteracaoSituacaoMesaValida(mesaId);
 
       allow delete: if false;
     }
@@ -415,10 +474,18 @@ service cloud.firestore {
         && aberturaComandaValida(comandaId);
 
       allow update: if atendimento()
-        && (
-          atualizacaoConsumoValida(comandaId)
-          || cancelamentoComandaValido(comandaId)
-        );
+        && resource.data.status == 'aberta'
+        && request.resource.data.status == 'aberta'
+        && atualizacaoConsumoValida(comandaId);
+
+      allow update: if atendimento()
+        && request.resource.data.status == 'cancelada'
+        && cancelamentoComandaValido(comandaId);
+
+      allow update: if atendimento()
+        && request.resource.data.status in ['aberta', 'aguardando_pagamento']
+        && resource.data.status != request.resource.data.status
+        && alteracaoSituacaoComandaValida(comandaId);
 
       allow delete: if false;
 
