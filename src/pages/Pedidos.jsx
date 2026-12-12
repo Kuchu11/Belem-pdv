@@ -89,7 +89,7 @@ function ResumoIndicador({ icon: Icon, titulo, valor }) {
 }
 
 function DetalhesPagamento({ pedido }) {
-  const pago = pedido.statusPagamento === 'pago'
+  const pago = ['pago', 'estornado'].includes(pedido.statusPagamento)
 
   const pagamento = pago
     ? pedido.pagamento
@@ -101,8 +101,8 @@ function DetalhesPagamento({ pedido }) {
         <Wallet size={18} />
 
         {pago
-          ? 'Pagamento registrado'
-          : 'Previsão de pagamento'}
+          ? (pedido.statusPagamento === 'estornado' ? 'Pagamento original (estornado)' : 'Pagamento registrado')
+          : (pedido.statusPagamento === 'cancelado' ? 'Previsão original (cancelada)' : 'Previsão de pagamento')}
       </h3>
 
       {!pagamento ? (
@@ -170,7 +170,7 @@ function PedidoCard({ pedido, bloqueado }) {
 
   const Icon = tipo?.icon || Package
 
-  const pago = pedido.statusPagamento === 'pago'
+  const pago = ['pago', 'estornado'].includes(pedido.statusPagamento)
 
   return (
     <article className="pedido-card">
@@ -236,14 +236,22 @@ function PedidoCard({ pedido, bloqueado }) {
 
         <span
           className={`pedido-status ${
-            pago
-              ? 'pedido-status-pago'
-              : 'pedido-status-pendente'
+            pedido.statusPagamento === 'estornado'
+              ? 'pedido-status-estornado'
+              : pedido.statusPagamento === 'cancelado'
+                ? 'pedido-status-cancelado'
+                : pago
+                  ? 'pedido-status-pago'
+                  : 'pedido-status-pendente'
           }`}
         >
-          {pago
-            ? 'Pago'
-            : 'Pagamento pendente'}
+          {pedido.statusPagamento === 'estornado'
+            ? 'Estornado'
+            : pedido.statusPagamento === 'cancelado'
+              ? 'Pagamento cancelado'
+              : pago
+                ? 'Pago'
+                : 'Pagamento pendente'}
         </span>
       </div>
 
@@ -613,6 +621,8 @@ function Pedidos() {
               <option value="todos">Todos</option>
               <option value="pago">Pago</option>
               <option value="pendente">Pendente</option>
+              <option value="cancelado">Cancelado</option>
+              <option value="estornado">Estornado</option>
             </select>
           </label>
         </div>

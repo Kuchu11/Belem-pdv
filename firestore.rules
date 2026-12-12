@@ -527,6 +527,41 @@ service cloud.firestore {
         && depois.pagoEm == request.time;
     }
 
+    function cancelamentoPedidoValido() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+
+      return antes.status in [
+          'recebido', 'em_preparacao', 'pronto', 'em_entrega'
+        ]
+        && depois.status == 'cancelado'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'statusPagamento',
+          'motivoCancelamento', 'canceladoPor',
+          'canceladoEm', 'estornoCentavos'
+        ])
+        && depois.motivoCancelamento is string
+        && depois.motivoCancelamento.size() >= 5
+        && depois.motivoCancelamento.size() <= 300
+        && depois.canceladoPor == request.auth.uid
+        && depois.canceladoEm == request.time
+        && valorMonetarioValido(depois.estornoCentavos)
+        && (
+          (
+            antes.statusPagamento == 'pendente'
+            && antes.pagamento == null
+            && depois.statusPagamento == 'cancelado'
+            && depois.estornoCentavos == 0
+          ) || (
+            antes.statusPagamento == 'pago'
+            && administrador()
+            && pagamentoValido(antes.pagamento, antes.totalCentavos)
+            && depois.statusPagamento == 'estornado'
+            && depois.estornoCentavos == antes.totalCentavos
+          )
+        );
+    }
+
     match /clientes/{telefone} {
       allow get: if atendimento();
       allow list: if false;
@@ -637,6 +672,7 @@ service cloud.firestore {
       allow create: if atendimento() && pedidoValido(pedidoId);
       allow update: if atendimento() && alteracaoSituacaoPedidoValida();
       allow update: if atendimento() && recebimentoPedidoValido();
+      allow update: if atendimento() && cancelamentoPedidoValido();
       allow delete: if false;
     }
 
