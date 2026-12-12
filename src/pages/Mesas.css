@@ -446,3 +446,22 @@
     font-size: 11px;
   }
 }
+.mesa-acessar {
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: #ffffff;
+}
+
+.mesa-acessar:hover {
+  background: var(--color-primary-hover);
+}
+
+.mesa-card.ocupada {
+  min-height: 270px;
+}
+
+@media (max-width: 600px) {
+  .mesa-card.ocupada {
+    min-height: 250px;
+  }
+}

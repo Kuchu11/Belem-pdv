@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import {
   Armchair,
   Settings,
@@ -460,7 +460,18 @@ function Mesas() {
                         : 'Abrir comanda'}
                     </button>
                   )}
-
+                    {mesa.status === 'ocupada' &&
+                   mesa.comandaId &&
+                    !mesaProcessando &&
+                  !salvando &&
+                   !configurando && (
+                     <Link
+                       className="mesa-acao mesa-acessar"
+                       to={`/pdv?comanda=${mesa.comandaId}`}
+                    >
+                  Acessar comanda
+                       </Link>
+                      )}
                   {mesa.status === 'ocupada' && (
                     <button
                       className="mesa-acao mesa-cancelar"

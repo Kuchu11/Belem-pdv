@@ -754,3 +754,123 @@
     );
   }
 }
+.pdv-comanda-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  border-radius: 10px;
+}
+
+.pdv-comanda-identificacao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.pdv-comanda-identificacao > svg {
+  color: var(--color-error);
+  flex-shrink: 0;
+}
+
+.pdv-comanda-identificacao > div,
+.pdv-comanda-consumo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pdv-comanda-identificacao strong {
+  font-size: 17px;
+}
+
+.pdv-comanda-identificacao span,
+.pdv-comanda-consumo span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.pdv-comanda-consumo {
+  text-align: right;
+}
+
+.pdv-comanda-consumo strong {
+  font-size: 18px;
+  white-space: nowrap;
+  color: var(--color-success);
+}
+
+.pdv-consumo-anterior {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 14px 0;
+  padding: 14px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.pdv-consumo-anterior span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.pdv-consumo-anterior strong {
+  font-size: 20px;
+  color: var(--color-success);
+}
+
+.pdv-comanda-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 18px;
+  min-height: 65dvh;
+  padding: 24px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.pdv-comanda-estado h2 {
+  color: var(--color-text);
+  font-size: 22px;
+}
+
+.pdv-comanda-estado .pdv-primary {
+  max-width: 280px;
+}
+
+@media (max-width: 600px) {
+  .pdv-comanda-banner {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .pdv-comanda-identificacao {
+    gap: 8px;
+  }
+
+  .pdv-comanda-identificacao > svg {
+    display: none;
+  }
+
+  .pdv-comanda-identificacao strong {
+    font-size: 14px;
+  }
+
+  .pdv-comanda-consumo strong {
+    font-size: 15px;
+  }
+
+  .pdv-comanda-consumo span {
+    font-size: 10px;
+  }
+}

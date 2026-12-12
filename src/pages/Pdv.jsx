@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
   Plus,
@@ -7,15 +8,19 @@ import {
   Trash2,
   Utensils,
   X,
-  ArrowRight
+  ArrowRight,
+  ArrowLeft,
+  Armchair,
+  ClipboardList
 } from 'lucide-react'
 import { observarProdutos } from '../services/produtos'
 import { observarCategorias } from '../services/categorias'
 import formatCurrency from '../utils/formatCurrency'
 import ModalProduto from '../components/ModalProduto'
+import ComandaPdv from '../components/ComandaPdv'
 import './Pdv.css'
 
-function Pdv() {
+function PdvCatalogo({ comanda = null }) {
   const [produtos, setProdutos] = useState([])
   const [categorias, setCategorias] = useState([])
   const [pesquisa, setPesquisa] = useState('')
@@ -67,6 +72,12 @@ function Pdv() {
   const carregando =
     carregandoProdutos || carregandoCategorias
 
+  const modoComanda = Boolean(comanda)
+
+  const numeroMesa = modoComanda
+    ? String(comanda.mesaNumero).padStart(2, '0')
+    : ''
+
   const categoriasAtivas = categorias.filter(
     (categoria) => categoria.ativo
   )
@@ -107,6 +118,9 @@ function Pdv() {
       total + item.precoUnitarioCentavos * item.quantidade,
     0
   )
+
+  const consumoRegistrado = comanda?.totalCentavos || 0
+  const totalPrevisto = consumoRegistrado + subtotal
 
   function adicionarProduto(item) {
     const produtoAtual = produtosDisponiveis.find(
@@ -181,7 +195,7 @@ function Pdv() {
   }
 
   function limparCarrinho() {
-    if (window.confirm('Deseja limpar o pedido atual?')) {
+    if (window.confirm('Deseja limpar os itens do carrinho?')) {
       setCarrinho([])
       setCarrinhoAberto(false)
     }
@@ -192,13 +206,62 @@ function Pdv() {
     setProdutoSelecionado(produto)
   }
 
+  function confirmarRetorno(event) {
+    if (
+      carrinho.length > 0 &&
+      !window.confirm(
+        'Existem itens ainda não registrados. Deseja sair mesmo assim?'
+      )
+    ) {
+      event.preventDefault()
+    }
+  }
+
   return (
     <main className="pdv-page">
       <section className="pdv-catalogo">
+        {modoComanda && (
+          <div className="pdv-comanda-banner">
+            <Link
+              to="/mesas"
+              className="pdv-icon-button"
+              onClick={confirmarRetorno}
+              aria-label="Voltar às mesas"
+            >
+              <ArrowLeft size={22} />
+            </Link>
+
+            <div className="pdv-comanda-identificacao">
+              <Armchair size={25} />
+
+              <div>
+                <strong>Mesa {numeroMesa}</strong>
+                <span>Comanda aberta</span>
+              </div>
+            </div>
+
+            <div className="pdv-comanda-consumo">
+              <span>Consumo registrado</span>
+              <strong>
+                {formatCurrency(consumoRegistrado)}
+              </strong>
+            </div>
+          </div>
+        )}
+
         <div className="pdv-catalogo-header">
           <div>
-            <h1>Ponto de venda</h1>
-            <p>Selecione os produtos para iniciar o pedido</p>
+            <h1>
+              {modoComanda
+                ? `Atendimento — Mesa ${numeroMesa}`
+                : 'Ponto de venda'}
+            </h1>
+
+            <p>
+              {modoComanda
+                ? 'Selecione os novos produtos da comanda'
+                : 'Selecione os produtos para iniciar o pedido'}
+            </p>
           </div>
 
           <span className="pdv-produtos-total">
@@ -339,11 +402,16 @@ function Pdv() {
         <header className="pdv-carrinho-header">
           <div>
             <h2>
-              <ShoppingCart size={22} />
-              Pedido atual
+              {modoComanda
+                ? <ClipboardList size={22} />
+                : <ShoppingCart size={22} />}
+
+              {modoComanda
+                ? `Mesa ${numeroMesa} — Novos itens`
+                : 'Pedido atual'}
             </h2>
 
-            <p>{totalItens} item(ns) no pedido</p>
+            <p>{totalItens} item(ns) no carrinho</p>
           </div>
 
           <button
@@ -355,12 +423,30 @@ function Pdv() {
           </button>
         </header>
 
+        {modoComanda && (
+          <div className="pdv-consumo-anterior">
+            <span>Consumo registrado anteriormente</span>
+
+            <strong>
+              {formatCurrency(consumoRegistrado)}
+            </strong>
+          </div>
+        )}
+
         <div className="pdv-carrinho-itens">
           {carrinho.length === 0 ? (
             <div className="pdv-carrinho-vazio">
               <ShoppingCart size={48} />
-              <h3>Seu carrinho está vazio</h3>
-              <p>Adicione produtos para iniciar o pedido.</p>
+
+              <h3>
+                {modoComanda
+                  ? 'Nenhum novo item'
+                  : 'Seu carrinho está vazio'}
+              </h3>
+
+              <p>
+                Adicione produtos para continuar o atendimento.
+              </p>
             </div>
           ) : (
             carrinho.map((item) => (
@@ -442,17 +528,26 @@ function Pdv() {
 
         <footer className="pdv-carrinho-footer">
           <div className="pdv-subtotal">
-            <span>Subtotal</span>
+            <span>
+              {modoComanda ? 'Novos itens' : 'Subtotal'}
+            </span>
+
             <strong>{formatCurrency(subtotal)}</strong>
           </div>
 
           <div className="pdv-total">
-            <span>Total</span>
-            <strong>{formatCurrency(subtotal)}</strong>
+            <span>
+              {modoComanda ? 'Total previsto' : 'Total'}
+            </span>
+
+            <strong>{formatCurrency(totalPrevisto)}</strong>
           </div>
 
           <button className="pdv-primary" disabled>
-            Finalizar pedido
+            {modoComanda
+              ? 'Lançar itens na comanda'
+              : 'Finalizar pedido'}
+
             <ArrowRight size={20} />
           </button>
 
@@ -462,8 +557,21 @@ function Pdv() {
             disabled={carrinho.length === 0}
           >
             <Trash2 size={17} />
-            Limpar pedido
+            {modoComanda
+              ? 'Limpar novos itens'
+              : 'Limpar pedido'}
           </button>
+
+          {modoComanda && (
+            <Link
+              className="pdv-limpar"
+              to="/mesas"
+              onClick={confirmarRetorno}
+            >
+              <ArrowLeft size={17} />
+              Voltar às mesas
+            </Link>
+          )}
         </footer>
       </aside>
 
@@ -475,7 +583,12 @@ function Pdv() {
         <ShoppingCart size={22} />
 
         <div>
-          <strong>Ver carrinho</strong>
+          <strong>
+            {modoComanda
+              ? `Mesa ${numeroMesa} — Ver itens`
+              : 'Ver carrinho'}
+          </strong>
+
           <span>{totalItens} item(ns)</span>
         </div>
 
@@ -491,6 +604,41 @@ function Pdv() {
         />
       )}
     </main>
+  )
+}
+
+function Pdv() {
+  const [parametros] = useSearchParams()
+  const comandaId = parametros.get('comanda')
+
+  if (comandaId === null) {
+    return <PdvCatalogo key="pedido-avulso" />
+  }
+
+  if (!/^[a-zA-Z0-9_-]+$/.test(comandaId)) {
+    return (
+      <div className="pdv-comanda-estado">
+        <h2>Comanda inválida</h2>
+
+        <Link className="pdv-primary" to="/mesas">
+          Voltar às mesas
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <ComandaPdv
+      key={comandaId}
+      comandaId={comandaId}
+    >
+      {(comanda) => (
+        <PdvCatalogo
+          key={comanda.id}
+          comanda={comanda}
+        />
+      )}
+    </ComandaPdv>
   )
 }
 
