@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate, Link } from 'react-router-dom'
 import {
   Settings,
-  Bike,
   LayoutDashboard,
   LockKeyhole
 } from 'lucide-react'
@@ -15,6 +14,7 @@ import Variacoes from '../pages/Variacoes'
 import TaxasEntrega from '../pages/TaxasEntrega'
 import Clientes from '../pages/Clientes'
 import Pedidos from '../pages/Pedidos'
+import Entregas from '../pages/Entregas'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -34,7 +34,12 @@ async function sair() {
   }
 }
 
-function AreaInicial({ title, description, icon, administrador }) {
+function AreaInicial({
+  title,
+  description,
+  icon,
+  administrador
+}) {
   return (
     <div className="session-area">
       <PagePlaceholder
@@ -108,6 +113,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+
         <Route
           path="*"
           element={<Navigate to="/login" replace />}
@@ -123,6 +129,9 @@ function AppRoutes() {
 
   const atendimento =
     administrador || usuario.perfil === 'atendente'
+
+  const entregador =
+    usuario.perfil === 'entregador'
 
   const destino = destinos[usuario.perfil]
 
@@ -141,7 +150,12 @@ function AppRoutes() {
       <Route
         element={
           atendimento
-            ? <SystemLayout usuario={usuario} onLogout={sair} />
+            ? (
+              <SystemLayout
+                usuario={usuario}
+                onLogout={sair}
+              />
+            )
             : <Navigate to={destino} replace />
         }
       >
@@ -220,12 +234,11 @@ function AppRoutes() {
       <Route
         path="/entregas"
         element={
-          usuario.perfil === 'entregador'
+          entregador
             ? (
-              <AreaInicial
-                title="Minhas entregas"
-                description={`Bem-vindo, ${usuario.nome}`}
-                icon={Bike}
+              <Entregas
+                usuario={usuario}
+                onLogout={sair}
               />
             )
             : <Navigate to={destino} replace />
