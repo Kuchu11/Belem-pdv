@@ -634,3 +634,24 @@
     font-size: 11px;
   }
 }
+.finalizacao-busca-cep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.finalizacao-busca-cep .finalizacao-buscar {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .finalizacao-busca-cep {
+    gap: 8px;
+  }
+
+  .finalizacao-busca-cep .finalizacao-buscar {
+    padding: 12px;
+    font-size: 12px;
+  }
+}

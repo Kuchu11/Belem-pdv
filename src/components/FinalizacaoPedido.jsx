@@ -22,6 +22,7 @@ import {
   cadastrarCliente,
   cadastrarEndereco
 } from '../services/clientes'
+import { consultarCep } from '../services/cep'
 import formatCurrency from '../utils/formatCurrency'
 import './FinalizacaoPedido.css'
 
@@ -473,6 +474,49 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
     if (novoTipo === 'local') {
       setMomentoPagamento('antecipado')
+    }
+  }
+
+  async function buscarCep() {
+    if (
+      salvandoRef.current ||
+      buscandoCliente ||
+      tipo !== 'entrega'
+    ) return
+
+    setErroCadastro('')
+    setMensagem('')
+
+    salvandoRef.current = true
+    setSalvando(true)
+
+    try {
+      const endereco = await consultarCep(cliente.cep)
+
+      setCliente((anterior) => ({
+        ...anterior,
+        cep: endereco.cep,
+        rua: endereco.rua || '',
+        bairro: endereco.bairro || ''
+      }))
+
+      setEnderecoId('')
+
+      const localidade = [
+        endereco.cidade,
+        endereco.estado
+      ].filter(Boolean).join(' - ')
+
+      setMensagem(
+        !endereco.rua || !endereco.bairro
+          ? `CEP localizado em ${localidade}. Complete o endereco e confira a regiao de entrega.`
+          : `Endereco localizado em ${localidade}. Confira os dados e a regiao de entrega.`
+      )
+    } catch (error) {
+      setErroCadastro(error.message)
+    } finally {
+      salvandoRef.current = false
+      setSalvando(false)
     }
   }
 
@@ -930,23 +974,42 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
               <section className="finalizacao-section">
                 <h3>Endereço de entrega</h3>
 
-                <label className="finalizacao-campo">
-                  CEP (opcional)
+                <div className="finalizacao-busca-cep">
+                  <label className="finalizacao-campo">
+                    CEP (opcional)
 
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="00000-000"
-                    maxLength={9}
-                    value={cliente.cep}
-                    onChange={(event) =>
-                      alterarCliente(
-                        'cep',
-                        event.target.value
-                      )
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="00000-000"
+                      maxLength={9}
+                      value={cliente.cep}
+                      onChange={(event) =>
+                        alterarCliente('cep', event.target.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          buscarCep()
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    className="finalizacao-buscar"
+                    onClick={buscarCep}
+                    disabled={
+                      salvando ||
+                      buscandoCliente ||
+                      !/^\d{5}-?\d{3}$/.test(cliente.cep.trim())
                     }
-                  />
-                </label>
+                  >
+                    <Search size={20} />
+                    Buscar CEP
+                  </button>
+                </div>
 
                 <div className="finalizacao-endereco">
                   <label className="finalizacao-campo">
