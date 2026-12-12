@@ -1,3 +1,5 @@
+import ImprimirComprovante from '../components/ImprimirComprovante'
+import { consultarComprovanteCaixa } from '../services/consultaComprovantes'
 import { useEffect, useRef, useState } from 'react'
 import {
   Wallet,
@@ -801,8 +803,16 @@ function HistoricoCaixa() {
           </p>
 
           <p className="caixa-nota">
-            Fechado por: {registro.fechadoPor}
-          </p>
+  Fechado por: {registro.fechadoPor}
+</p>
+
+<ImprimirComprovante
+  titulo="Fechamento de caixa"
+  rotulo="Imprimir fechamento"
+  gerar={() =>
+    consultarComprovanteCaixa(registro.id)
+  }
+/>
         </article>
       ))}
 

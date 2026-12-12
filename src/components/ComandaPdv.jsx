@@ -10,6 +10,10 @@ import { observarComanda } from '../services/comandas'
 import formatCurrency from '../utils/formatCurrency'
 import ConsumoComanda from './ConsumoComanda'
 import PagamentoComanda from './PagamentoComanda'
+import ImprimirComprovante from './ImprimirComprovante'
+import {
+  consultarComprovanteComanda
+} from '../services/consultaComprovantes'
 
 function ComandaPdv({ comandaId, children }) {
   const [comanda, setComanda] = useState(null)
@@ -123,6 +127,16 @@ function ComandaPdv({ comandaId, children }) {
           </div>
 
           <p>A comanda foi finalizada e a mesa liberada.</p>
+
+          <div className="pagamento-impressao">
+            <ImprimirComprovante
+              titulo={`Comprovante da Mesa ${comanda.mesaNumero}`}
+              rotulo="Imprimir comprovante"
+              gerar={() =>
+                consultarComprovanteComanda(comanda.id)
+              }
+            />
+          </div>
 
           <Link className="pdv-primary" to="/mesas">
             <ArrowLeft size={20} />

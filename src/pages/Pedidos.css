@@ -614,3 +614,28 @@
     width: 100%;
   }
 }
+.pedido-card-impressao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.pedido-card-impressao .imprimir-comprovante-botao {
+  background: #191919;
+  color: #f5f5f5;
+  border: 1px solid #333333;
+  border-radius: 8px;
+  opacity: 1;
+}
+
+.pedido-card-impressao .imprimir-comprovante-botao:hover {
+  background: #242424;
+  border-color: #dc2626;
+}
+
+.pedido-card-impressao .imprimir-comprovante-botao:disabled {
+  background: #191919;
+  color: #737373;
+  cursor: not-allowed;
+}

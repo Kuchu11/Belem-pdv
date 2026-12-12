@@ -7,6 +7,10 @@ import {
   reabrirAtendimento
 } from '../services/fechamentoComanda'
 import formatCurrency from '../utils/formatCurrency'
+import ImprimirComprovante from './ImprimirComprovante'
+import {
+  consultarComprovanteComanda
+} from '../services/consultaComprovantes'
 
 function ResumoComandaMesa({
   mesa,
@@ -139,6 +143,23 @@ function ResumoComandaMesa({
             ? 'Conferir conta'
             : 'Acessar comanda'}
         </Link>
+      )}
+
+      {(comanda.totalItens || 0) > 0 && (
+        <div className="mesa-impressao">
+          <ImprimirComprovante
+            titulo={`Consumo da Mesa ${mesa.numero}`}
+            rotulo={
+              aguardandoPagamento
+                ? 'Imprimir conta'
+                : 'Imprimir consumo'
+            }
+            gerar={() =>
+              consultarComprovanteComanda(mesa.comandaId)
+            }
+            bloqueado={acaoBloqueada || processando}
+          />
+        </div>
       )}
 
       {comandaVazia && !aguardandoPagamento ? (

@@ -1,3 +1,4 @@
+import ImpressaoPedido from '../components/ImpressaoPedido'
 import { useEffect, useState } from 'react'
 import {
   ClipboardList,
@@ -270,9 +271,17 @@ function PedidoCard({ pedido, bloqueado }) {
       </div>
 
       <AcoesPedido
-        pedido={pedido}
-        bloqueado={bloqueado}
-      />
+  pedido={pedido}
+  bloqueado={bloqueado}
+/>
+
+<div className="pedido-card-impressao">
+  <ImpressaoPedido
+    pedidoId={pedido.id}
+    status={pedido.status}
+    bloqueado={bloqueado}
+  />
+</div>
 
       <button
         type="button"
