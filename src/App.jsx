@@ -1,19 +1,12 @@
-import { Flame } from 'lucide-react'
+import { HashRouter } from 'react-router-dom'
+import AppRoutes from './routes/AppRoutes'
 import './App.css'
 
 function App() {
   return (
-    <main className="app">
-      <div className="brand">
-        <div className="brand-icon">
-          <Flame size={36} />
-        </div>
-
-        <h1>PDV Belém</h1>
-        <p>Churrascaria e Pizzaria Belém</p>
-        <span>Sistema interno de gerenciamento</span>
-      </div>
-    </main>
+    <HashRouter>
+      <AppRoutes />
+    </HashRouter>
   )
 }
 
