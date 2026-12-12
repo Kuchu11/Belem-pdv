@@ -12,11 +12,14 @@ import {
   ChevronDown,
   MapPin,
   Phone,
-  UserRound
+  UserRound,
+  History,
+  CheckCircle2,
+  XCircle
 } from 'lucide-react'
 import { observarPedidos } from '../services/consultaPedidos'
-import formatCurrency from '../utils/formatCurrency'
 import AcoesPedido from '../components/AcoesPedido'
+import formatCurrency from '../utils/formatCurrency'
 import './Pedidos.css'
 
 const tiposPedido = {
@@ -41,6 +44,13 @@ const situacoesPedido = {
   em_entrega: 'Em entrega',
   concluido: 'Concluído',
   cancelado: 'Cancelado'
+}
+
+const situacoesPagamento = {
+  pago: 'Pago',
+  pendente: 'Pagamento pendente',
+  cancelado: 'Pagamento cancelado',
+  estornado: 'Estornado'
 }
 
 const formasPagamento = [
@@ -89,20 +99,33 @@ function ResumoIndicador({ icon: Icon, titulo, valor }) {
 }
 
 function DetalhesPagamento({ pedido }) {
-  const pago = ['pago', 'estornado'].includes(pedido.statusPagamento)
+  const pago = pedido.statusPagamento === 'pago'
+  const estornado = pedido.statusPagamento === 'estornado'
+  const cancelado = pedido.statusPagamento === 'cancelado'
 
-  const pagamento = pago
+  const pagamento = pago || estornado
     ? pedido.pagamento
     : pedido.previsaoPagamento
+
+  let titulo = 'Previsão de pagamento'
+
+  if (pago) {
+    titulo = 'Pagamento registrado'
+  }
+
+  if (estornado) {
+    titulo = 'Pagamento original (estornado)'
+  }
+
+  if (cancelado) {
+    titulo = 'Previsão original (cancelada)'
+  }
 
   return (
     <section className="pedido-detalhes-secao">
       <h3>
         <Wallet size={18} />
-
-        {pago
-          ? (pedido.statusPagamento === 'estornado' ? 'Pagamento original (estornado)' : 'Pagamento registrado')
-          : (pedido.statusPagamento === 'cancelado' ? 'Previsão original (cancelada)' : 'Previsão de pagamento')}
+        {titulo}
       </h3>
 
       {!pagamento ? (
@@ -116,7 +139,6 @@ function DetalhesPagamento({ pedido }) {
                 key={campo}
               >
                 <span>{nome}</span>
-
                 <strong>
                   {formatCurrency(pagamento[campo])}
                 </strong>
@@ -128,7 +150,7 @@ function DetalhesPagamento({ pedido }) {
             <>
               <div className="pedido-detalhes-valor">
                 <span>
-                  {pago
+                  {pago || estornado
                     ? 'Dinheiro recebido'
                     : 'Cliente vai pagar com'}
                 </span>
@@ -144,7 +166,9 @@ function DetalhesPagamento({ pedido }) {
 
               <div className="pedido-detalhes-valor">
                 <span>
-                  {pago ? 'Troco' : 'Troco previsto'}
+                  {pago || estornado
+                    ? 'Troco'
+                    : 'Troco previsto'}
                 </span>
 
                 <strong>
@@ -157,6 +181,16 @@ function DetalhesPagamento({ pedido }) {
               </div>
             </>
           )}
+
+          {estornado && (
+            <div className="pedido-detalhes-valor">
+              <span>Valor devolvido</span>
+
+              <strong>
+                {formatCurrency(pedido.estornoCentavos)}
+              </strong>
+            </div>
+          )}
         </>
       )}
     </section>
@@ -167,10 +201,7 @@ function PedidoCard({ pedido, bloqueado }) {
   const [expandido, setExpandido] = useState(false)
 
   const tipo = tiposPedido[pedido.tipo]
-
   const Icon = tipo?.icon || Package
-
-  const pago = ['pago', 'estornado'].includes(pedido.statusPagamento)
 
   return (
     <article className="pedido-card">
@@ -184,9 +215,7 @@ function PedidoCard({ pedido, bloqueado }) {
             #{pedido.id.slice(-6).toUpperCase()}
           </h2>
 
-          <span>
-            {tipo?.nome || pedido.tipo}
-          </span>
+          <span>{tipo?.nome || pedido.tipo}</span>
         </div>
 
         <strong className="pedido-card-total">
@@ -221,9 +250,7 @@ function PedidoCard({ pedido, bloqueado }) {
         <div>
           <Package size={16} />
 
-          <span>
-            {pedido.totalItens} item(ns)
-          </span>
+          <span>{pedido.totalItens} item(ns)</span>
         </div>
       </div>
 
@@ -235,23 +262,10 @@ function PedidoCard({ pedido, bloqueado }) {
         </span>
 
         <span
-          className={`pedido-status ${
-            pedido.statusPagamento === 'estornado'
-              ? 'pedido-status-estornado'
-              : pedido.statusPagamento === 'cancelado'
-                ? 'pedido-status-cancelado'
-                : pago
-                  ? 'pedido-status-pago'
-                  : 'pedido-status-pendente'
-          }`}
+          className={`pedido-status pedido-status-${pedido.statusPagamento}`}
         >
-          {pedido.statusPagamento === 'estornado'
-            ? 'Estornado'
-            : pedido.statusPagamento === 'cancelado'
-              ? 'Pagamento cancelado'
-              : pago
-                ? 'Pago'
-                : 'Pagamento pendente'}
+          {situacoesPagamento[pedido.statusPagamento]
+            || pedido.statusPagamento}
         </span>
       </div>
 
@@ -261,13 +275,12 @@ function PedidoCard({ pedido, bloqueado }) {
       />
 
       <button
+        type="button"
         className="pedido-detalhes-botao"
         onClick={() => setExpandido((anterior) => !anterior)}
         aria-expanded={expandido}
       >
-        {expandido
-          ? 'Ocultar detalhes'
-          : 'Ver detalhes'}
+        {expandido ? 'Ocultar detalhes' : 'Ver detalhes'}
 
         <ChevronDown
           size={18}
@@ -309,14 +322,10 @@ function PedidoCard({ pedido, bloqueado }) {
               </h3>
 
               <p>
-                {pedido.endereco.rua},
-                {' '}
-                {pedido.endereco.numero}
+                {pedido.endereco.rua}, {pedido.endereco.numero}
               </p>
 
-              <p>
-                {pedido.endereco.bairro}
-              </p>
+              <p>{pedido.endereco.bairro}</p>
 
               {pedido.endereco.cep && (
                 <p>CEP: {pedido.endereco.cep}</p>
@@ -415,6 +424,20 @@ function PedidoCard({ pedido, bloqueado }) {
 
           <DetalhesPagamento pedido={pedido} />
 
+          {pedido.status === 'concluido' &&
+            pedido.statusAlteradoEm && (
+              <section className="pedido-detalhes-secao">
+                <h3>
+                  <CheckCircle2 size={18} />
+                  Conclusão
+                </h3>
+
+                <p>
+                  {formatarData(pedido.statusAlteradoEm)}
+                </p>
+              </section>
+            )}
+
           <span className="pedido-id-completo">
             Código: {pedido.id}
           </span>
@@ -424,11 +447,15 @@ function PedidoCard({ pedido, bloqueado }) {
   )
 }
 
-function Pedidos() {
+function ListaPedidos({ historico }) {
   const [pedidos, setPedidos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
-  const [dadosEmCache, setDadosEmCache] = useState(false)
+  const [dadosEmCache, setDadosEmCache] = useState(true)
+
+  const [quantidade, setQuantidade] = useState(100)
+  const [possuiMais, setPossuiMais] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
 
   const [busca, setBusca] = useState('')
   const [filtroTipo, setFiltroTipo] = useState('todos')
@@ -437,19 +464,30 @@ function Pedidos() {
 
   useEffect(() => {
     return observarPedidos(
-      (dados, cache) => {
+      (dados, cache, mais) => {
         setPedidos(dados)
         setDadosEmCache(cache)
+        setPossuiMais(mais)
         setCarregando(false)
         setErro('')
       },
-      () => {
-        setErro('Não foi possível carregar os pedidos.')
+      (error) => {
+        console.error(error)
+
+        setErro(
+          error.code === 'failed-precondition'
+            ? 'A consulta ainda não está disponível. Confira os índices do Firebase.'
+            : 'Não foi possível carregar os pedidos.'
+        )
+
         setCarregando(false)
+        setDadosEmCache(true)
         setPedidos([])
-      }
+        setPossuiMais(false)
+      },
+      { historico, quantidade }
     )
-  }, [])
+  }, [historico, quantidade, tentativa])
 
   const termo = normalizarBusca(busca)
   const telefoneBusca = busca.replace(/\D/g, '')
@@ -457,7 +495,9 @@ function Pedidos() {
   const pedidosFiltrados = pedidos.filter((pedido) => {
     const correspondeBusca =
       !termo ||
-      normalizarBusca(pedido.id).includes(termo.replace(/^#/, '')) ||
+      normalizarBusca(pedido.id).includes(
+        termo.replace(/^#/, '')
+      ) ||
       normalizarBusca(pedido.clienteNome).includes(termo) ||
       normalizarBusca(pedido.regiaoNome).includes(termo) ||
       (
@@ -466,39 +506,87 @@ function Pedidos() {
         pedido.clienteTelefone?.includes(telefoneBusca)
       )
 
-    const correspondeTipo =
-      filtroTipo === 'todos' ||
-      pedido.tipo === filtroTipo
-
-    const correspondeStatus =
-      filtroStatus === 'todos' ||
-      pedido.status === filtroStatus
-
-    const correspondePagamento =
-      filtroPagamento === 'todos' ||
-      pedido.statusPagamento === filtroPagamento
-
     return (
       correspondeBusca &&
-      correspondeTipo &&
-      correspondeStatus &&
-      correspondePagamento
+      (
+        filtroTipo === 'todos' ||
+        pedido.tipo === filtroTipo
+      ) &&
+      (
+        filtroStatus === 'todos' ||
+        pedido.status === filtroStatus
+      ) &&
+      (
+        filtroPagamento === 'todos' ||
+        pedido.statusPagamento === filtroPagamento
+      )
     )
   })
 
-  const recebidos = pedidos.filter(
-    (pedido) => pedido.status === 'recebido'
-  ).length
-
-  const preparando = pedidos.filter(
-    (pedido) => pedido.status === 'em_preparacao'
-  ).length
+  const contarStatus = (status) =>
+    pedidos.filter((pedido) => pedido.status === status).length
 
   const pagamentosPendentes = pedidos.filter(
-    (pedido) =>
-      pedido.statusPagamento === 'pendente' &&
-      pedido.status !== 'cancelado'
+    (pedido) => pedido.statusPagamento === 'pendente'
   ).length
+
+  const estornados = pedidos.filter(
+    (pedido) => pedido.statusPagamento === 'estornado'
+  ).length
+
+  const indicadores = historico
+    ? [
+        {
+          titulo: 'Pedidos no histórico',
+          valor: pedidos.length,
+          icon: History
+        },
+        {
+          titulo: 'Concluídos',
+          valor: contarStatus('concluido'),
+          icon: CheckCircle2
+        },
+        {
+          titulo: 'Cancelados',
+          valor: contarStatus('cancelado'),
+          icon: XCircle
+        },
+        {
+          titulo: 'Estornados',
+          valor: estornados,
+          icon: Wallet
+        }
+      ]
+    : [
+        {
+          titulo: 'Pedidos ativos',
+          valor: pedidos.length,
+          icon: ClipboardList
+        },
+        {
+          titulo: 'Pagamentos pendentes',
+          valor: pagamentosPendentes,
+          icon: Wallet
+        },
+        {
+          titulo: 'Recebidos',
+          valor: contarStatus('recebido'),
+          icon: Package
+        },
+        {
+          titulo: 'Em preparação',
+          valor: contarStatus('em_preparacao'),
+          icon: ChefHat
+        }
+      ]
+
+  const statusDisponiveis = historico
+    ? ['concluido', 'cancelado']
+    : ['recebido', 'em_preparacao', 'pronto', 'em_entrega']
+
+  const pagamentosDisponiveis = historico
+    ? ['pago', 'cancelado', 'estornado']
+    : ['pago', 'pendente']
 
   function limparFiltros() {
     setBusca('')
@@ -507,55 +595,43 @@ function Pedidos() {
     setFiltroPagamento('todos')
   }
 
+  function carregarMais() {
+    setCarregando(true)
+    setQuantidade((anterior) => anterior + 100)
+  }
+
+  function tentarNovamente() {
+    setErro('')
+    setCarregando(true)
+    setTentativa((anterior) => anterior + 1)
+  }
+
   return (
-    <main className="pedidos-page">
-      <header className="pedidos-heading">
-        <div>
-          <h1>Pedidos</h1>
+    <>
+      {!carregando && !erro && (
+        <span className={`pedidos-conexao ${
+          dadosEmCache ? 'cache' : 'online'
+        }`}>
+          <span />
 
-          <p>
-            Acompanhe os pedidos do restaurante.
-          </p>
+          {dadosEmCache
+            ? 'Aguardando sincronização'
+            : 'Atualizado em tempo real'}
+        </span>
+      )}
+
+      {!carregando && !erro && (
+        <div className="pedidos-indicadores">
+          {indicadores.map((indicador) => (
+            <ResumoIndicador
+              key={indicador.titulo}
+              icon={indicador.icon}
+              titulo={indicador.titulo}
+              valor={indicador.valor}
+            />
+          ))}
         </div>
-
-        {!carregando && !erro && (
-          <span className={`pedidos-conexao ${
-            dadosEmCache ? 'cache' : 'online'
-          }`}>
-            <span />
-
-            {dadosEmCache
-              ? 'Aguardando sincronização'
-              : 'Atualizado em tempo real'}
-          </span>
-        )}
-      </header>
-
-      <div className="pedidos-indicadores">
-        <ResumoIndicador
-          icon={ClipboardList}
-          titulo="Pedidos recentes"
-          valor={pedidos.length}
-        />
-
-        <ResumoIndicador
-          icon={Wallet}
-          titulo="Pagamentos pendentes"
-          valor={pagamentosPendentes}
-        />
-
-        <ResumoIndicador
-          icon={Package}
-          titulo="Recebidos"
-          valor={recebidos}
-        />
-
-        <ResumoIndicador
-          icon={ChefHat}
-          titulo="Em preparação"
-          valor={preparando}
-        />
-      </div>
+      )}
 
       <section className="pedidos-filtros">
         <div className="pedidos-busca">
@@ -601,9 +677,9 @@ function Pedidos() {
             >
               <option value="todos">Todas as situações</option>
 
-              {Object.entries(situacoesPedido).map(([id, nome]) => (
-                <option key={id} value={id}>
-                  {nome}
+              {statusDisponiveis.map((status) => (
+                <option key={status} value={status}>
+                  {situacoesPedido[status]}
                 </option>
               ))}
             </select>
@@ -619,15 +695,18 @@ function Pedidos() {
               }
             >
               <option value="todos">Todos</option>
-              <option value="pago">Pago</option>
-              <option value="pendente">Pendente</option>
-              <option value="cancelado">Cancelado</option>
-              <option value="estornado">Estornado</option>
+
+              {pagamentosDisponiveis.map((status) => (
+                <option key={status} value={status}>
+                  {situacoesPagamento[status]}
+                </option>
+              ))}
             </select>
           </label>
         </div>
 
         <button
+          type="button"
           className="pedidos-limpar-filtros"
           onClick={limparFiltros}
         >
@@ -642,40 +721,127 @@ function Pedidos() {
         </div>
       ) : erro ? (
         <div className="pedidos-erro" role="alert">
-          {erro}
-        </div>
-      ) : pedidosFiltrados.length === 0 ? (
-        <div className="pedidos-vazio">
-          <ClipboardList size={44} />
+          <p>{erro}</p>
 
-          <h2>Nenhum pedido encontrado</h2>
-
-          <p>
-            Os pedidos registrados aparecerão aqui.
-          </p>
+          <button
+            type="button"
+            className="pedidos-carregar-mais"
+            onClick={tentarNovamente}
+          >
+            Tentar novamente
+          </button>
         </div>
       ) : (
         <>
-          <div className="pedidos-resultados">
-            {pedidosFiltrados.length} pedido(s) encontrado(s)
-          </div>
+          {pedidosFiltrados.length === 0 ? (
+            <div className="pedidos-vazio">
+              {historico
+                ? <History size={44} />
+                : <ClipboardList size={44} />}
 
-          <div className="pedidos-grid">
-            {pedidosFiltrados.map((pedido) => (
-              <PedidoCard
-                key={pedido.id}
-                pedido={pedido}
-                bloqueado={dadosEmCache}
-              />
-            ))}
-          </div>
+              <h2>
+                {dadosEmCache
+                  ? 'Aguardando sincronização'
+                  : 'Nenhum pedido encontrado'}
+              </h2>
+
+              <p>
+                {dadosEmCache
+                  ? 'Os dados ainda não foram confirmados pelo servidor.'
+                  : historico
+                    ? 'Os pedidos concluídos e cancelados aparecerão aqui.'
+                    : 'Os pedidos em andamento aparecerão aqui.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="pedidos-resultados">
+                {pedidosFiltrados.length} pedido(s) encontrado(s)
+              </div>
+
+              <div className="pedidos-grid">
+                {pedidosFiltrados.map((pedido) => (
+                  <PedidoCard
+                    key={pedido.id}
+                    pedido={pedido}
+                    bloqueado={dadosEmCache}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {historico && possuiMais && (
+            <button
+              type="button"
+              className="pedidos-carregar-mais"
+              onClick={carregarMais}
+              disabled={dadosEmCache}
+            >
+              <History size={18} />
+              Carregar mais pedidos
+            </button>
+          )}
+
+          <p className="pedidos-limite">
+            {historico
+              ? `${pedidos.length} registros carregados. Os filtros e indicadores consideram somente esses registros.`
+              : 'Exibindo os pedidos avulsos em andamento, do mais antigo ao mais recente.'}
+          </p>
         </>
       )}
+    </>
+  )
+}
 
-      <p className="pedidos-limite">
-        Exibindo até os 100 pedidos avulsos mais recentes.
-        Os indicadores e filtros consideram apenas esses registros.
-      </p>
+function Pedidos() {
+  const [aba, setAba] = useState('ativos')
+
+  return (
+    <main className="pedidos-page">
+      <header className="pedidos-heading">
+        <div>
+          <h1>Pedidos</h1>
+
+          <p>
+            Acompanhe os pedidos e consulte o histórico.
+          </p>
+        </div>
+      </header>
+
+      <nav
+        className="pedidos-abas"
+        aria-label="Visualização dos pedidos"
+      >
+        <button
+          type="button"
+          className={`pedidos-aba ${
+            aba === 'ativos' ? 'selecionada' : ''
+          }`}
+          onClick={() => setAba('ativos')}
+          aria-pressed={aba === 'ativos'}
+        >
+          <ClipboardList size={20} />
+          Em andamento
+        </button>
+
+        <button
+          type="button"
+          className={`pedidos-aba ${
+            aba === 'historico' ? 'selecionada' : ''
+          }`}
+          onClick={() => setAba('historico')}
+          aria-pressed={aba === 'historico'}
+        >
+          <History size={20} />
+          Histórico
+        </button>
+      </nav>
+
+      <ListaPedidos
+        key={aba}
+        historico={aba === 'historico'}
+      />
     </main>
   )
 }
