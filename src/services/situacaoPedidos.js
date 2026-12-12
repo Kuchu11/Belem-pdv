@@ -1,0 +1,124 @@
+import {
+  doc,
+  runTransaction,
+  serverTimestamp
+} from 'firebase/firestore'
+import { auth, db } from './firebase'
+
+function obterProximaSituacao(pedido) {
+  if (pedido.status === 'recebido') {
+    return {
+      status: 'em_preparacao',
+      acao: 'Iniciar preparação'
+    }
+  }
+
+  if (pedido.status === 'em_preparacao') {
+    return {
+      status: 'pronto',
+      acao: 'Marcar como pronto'
+    }
+  }
+
+  if (pedido.status === 'pronto') {
+    if (pedido.tipo === 'entrega') {
+      return {
+        status: 'em_entrega',
+        acao: 'Iniciar entrega'
+      }
+    }
+
+    if (pedido.tipo === 'retirada') {
+      return {
+        status: 'concluido',
+        acao: 'Confirmar retirada'
+      }
+    }
+
+    if (pedido.tipo === 'local') {
+      return {
+        status: 'concluido',
+        acao: 'Concluir pedido'
+      }
+    }
+  }
+
+  if (
+    pedido.status === 'em_entrega' &&
+    pedido.tipo === 'entrega'
+  ) {
+    return {
+      status: 'concluido',
+      acao: 'Concluir entrega'
+    }
+  }
+
+  return null
+}
+
+async function avancarSituacaoPedido(
+  pedidoId,
+  statusEsperado
+) {
+  const usuario = auth.currentUser
+
+  if (!usuario) {
+    throw new Error('Sua sessão expirou.')
+  }
+
+  if (!/^[a-zA-Z0-9]{20}$/.test(pedidoId)) {
+    throw new Error('Identificação do pedido inválida.')
+  }
+
+  const referencia = doc(
+    db,
+    'pedidos',
+    pedidoId
+  )
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(referencia)
+
+    if (!snapshot.exists()) {
+      throw new Error('Pedido não encontrado.')
+    }
+
+    const pedido = snapshot.data()
+
+    if (pedido.status !== statusEsperado) {
+      throw new Error(
+        'A situação do pedido foi alterada. Confira novamente.'
+      )
+    }
+
+    const proxima = obterProximaSituacao(pedido)
+
+    if (!proxima) {
+      throw new Error(
+        'Este pedido não possui outra etapa disponível.'
+      )
+    }
+
+    if (
+      proxima.status === 'concluido' &&
+      pedido.statusPagamento !== 'pago'
+    ) {
+      throw new Error(
+        'Registre o pagamento antes de concluir o pedido.'
+      )
+    }
+
+    transaction.update(referencia, {
+      status: proxima.status,
+      statusAlteradoPor: usuario.uid,
+      statusAlteradoEm: serverTimestamp()
+    })
+
+    return proxima.status
+  })
+}
+
+export {
+  obterProximaSituacao,
+  avancarSituacaoPedido
+}

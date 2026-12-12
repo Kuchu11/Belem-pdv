@@ -326,6 +326,183 @@ service cloud.firestore {
         && dados.criadoEm is timestamp && dados.atualizadoEm == request.time;
     }
 
+    function enderecoPedidoValido(endereco) {
+      return endereco is map
+        && endereco.keys().hasAll([
+          'cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'
+        ])
+        && endereco.keys().hasOnly([
+          'cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'
+        ])
+        && endereco.cep is string
+        && (endereco.cep == '' || endereco.cep.matches('^[0-9]{8}$'))
+        && textoEnderecoValido(endereco.rua, 150)
+        && endereco.rua.size() > 0
+        && textoEnderecoValido(endereco.numero, 20)
+        && endereco.numero.size() > 0
+        && textoEnderecoValido(endereco.bairro, 100)
+        && endereco.bairro.size() > 0
+        && textoEnderecoValido(endereco.complemento, 120)
+        && textoEnderecoValido(endereco.referencia, 150);
+    }
+
+    function regiaoPedidoValida(dados) {
+      let regiao = get(/databases/$(database)/documents/taxasEntrega/$(dados.regiaoId)).data;
+      return regiao.ativo == true
+        && dados.regiaoNome == regiao.nome
+        && dados.taxaEntregaCentavos == regiao.taxaCentavos;
+    }
+
+    function entregaPedidoValida(dados) {
+      return (
+        dados.tipo != 'entrega'
+        && dados.endereco == null
+        && dados.regiaoId == null
+        && dados.regiaoNome == ''
+        && dados.taxaEntregaCentavos == 0
+      ) || (
+        dados.tipo == 'entrega'
+        && dados.clienteTelefone.matches('^[1-9][0-9]{9,10}$')
+        && enderecoPedidoValido(dados.endereco)
+        && dados.regiaoId is string
+        && dados.regiaoId.matches('^[a-zA-Z0-9_-]+$')
+        && regiaoPedidoValida(dados)
+      );
+    }
+
+    function previsaoPagamentoValida(pagamento, total) {
+      return pagamentoValido(pagamento, total)
+        || (
+          pagamento is map
+          && pagamento.keys().hasAll([
+            'pixCentavos', 'dinheiroCentavos', 'creditoCentavos',
+            'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'
+          ])
+          && pagamento.keys().hasOnly([
+            'pixCentavos', 'dinheiroCentavos', 'creditoCentavos',
+            'debitoCentavos', 'dinheiroRecebidoCentavos', 'trocoCentavos'
+          ])
+          && valorMonetarioValido(pagamento.pixCentavos)
+          && valorMonetarioValido(pagamento.dinheiroCentavos)
+          && valorMonetarioValido(pagamento.creditoCentavos)
+          && valorMonetarioValido(pagamento.debitoCentavos)
+          && pagamento.pixCentavos
+            + pagamento.dinheiroCentavos
+            + pagamento.creditoCentavos
+            + pagamento.debitoCentavos == total
+          && pagamento.dinheiroCentavos > 0
+          && pagamento.dinheiroRecebidoCentavos == null
+          && pagamento.trocoCentavos == null
+        );
+    }
+
+    function pagamentoInicialPedidoValido(dados) {
+      return (
+        dados.momentoPagamento == 'antecipado'
+        && dados.statusPagamento == 'pago'
+        && pagamentoValido(dados.pagamento, dados.totalCentavos)
+        && dados.previsaoPagamento == null
+        && dados.pagoPor == request.auth.uid
+        && dados.pagoEm == request.time
+      ) || (
+        dados.momentoPagamento == 'recebimento'
+        && dados.tipo in ['retirada', 'entrega']
+        && dados.statusPagamento == 'pendente'
+        && dados.pagamento == null
+        && previsaoPagamentoValida(dados.previsaoPagamento, dados.totalCentavos)
+        && dados.pagoPor == null
+        && dados.pagoEm == null
+      );
+    }
+
+    function clientePedidoValido(dados) {
+      return dados.clienteNome is string
+        && dados.clienteNome.size() > 0
+        && dados.clienteNome.size() <= 120
+        && dados.clienteTelefone is string
+        && (
+          dados.clienteTelefone == ''
+          || dados.clienteTelefone.matches('^[1-9][0-9]{9,10}$')
+        )
+        && (
+          dados.clienteId == null
+          || (
+            dados.clienteId is string
+            && dados.clienteId.matches('^[1-9][0-9]{9,10}$')
+            && dados.clienteId == dados.clienteTelefone
+            && exists(/databases/$(database)/documents/clientes/$(dados.clienteId))
+          )
+        );
+    }
+
+    function pedidoValido(pedidoId) {
+      let dados = request.resource.data;
+      let campos = [
+        'tipo', 'clienteId', 'clienteNome', 'clienteTelefone',
+        'endereco', 'regiaoId', 'regiaoNome', 'itens',
+        'totalItens', 'subtotalCentavos', 'taxaEntregaCentavos',
+        'totalCentavos', 'status', 'momentoPagamento',
+        'statusPagamento', 'pagamento', 'previsaoPagamento',
+        'pagoPor', 'pagoEm', 'criadoPor', 'criadoEm'
+      ];
+
+      return pedidoId.matches('^[a-zA-Z0-9]{20}$')
+        && dados.keys().hasAll(campos)
+        && dados.keys().hasOnly(campos)
+        && dados.tipo in ['local', 'retirada', 'entrega']
+        && dados.status == 'recebido'
+        && dados.criadoPor == request.auth.uid
+        && dados.criadoEm == request.time
+        && dados.itens is list
+        && dados.itens.size() >= 1
+        && dados.itens.size() <= 30
+        && dados.totalItens is int
+        && dados.totalItens >= dados.itens.size()
+        && dados.totalItens <= 3000
+        && valorMonetarioValido(dados.subtotalCentavos)
+        && valorMonetarioValido(dados.taxaEntregaCentavos)
+        && valorMonetarioValido(dados.totalCentavos)
+        && dados.totalCentavos == dados.subtotalCentavos + dados.taxaEntregaCentavos
+        && clientePedidoValido(dados)
+        && entregaPedidoValida(dados)
+        && pagamentoInicialPedidoValido(dados);
+    }
+
+    function transicaoPedidoValida(antes, depois) {
+      return (
+        antes.status == 'recebido'
+        && depois.status == 'em_preparacao'
+      ) || (
+        antes.status == 'em_preparacao'
+        && depois.status == 'pronto'
+      ) || (
+        antes.status == 'pronto'
+        && antes.tipo == 'entrega'
+        && depois.status == 'em_entrega'
+      ) || (
+        antes.status == 'pronto'
+        && antes.tipo in ['local', 'retirada']
+        && depois.status == 'concluido'
+        && antes.statusPagamento == 'pago'
+      ) || (
+        antes.status == 'em_entrega'
+        && antes.tipo == 'entrega'
+        && depois.status == 'concluido'
+        && antes.statusPagamento == 'pago'
+      );
+    }
+
+    function alteracaoSituacaoPedidoValida() {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      return depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'statusAlteradoPor', 'statusAlteradoEm'
+        ])
+        && depois.statusAlteradoPor == request.auth.uid
+        && depois.statusAlteradoEm == request.time
+        && transicaoPedidoValida(antes, depois);
+    }
+
     match /clientes/{telefone} {
       allow get: if atendimento();
       allow list: if false;
@@ -429,6 +606,13 @@ service cloud.firestore {
         allow create: if atendimento() && lancamentoValido(comandaId, lancamentoId);
         allow update, delete: if false;
       }
+    }
+
+    match /pedidos/{pedidoId} {
+      allow read: if atendimento();
+      allow create: if atendimento() && pedidoValido(pedidoId);
+      allow update: if atendimento() && alteracaoSituacaoPedidoValida();
+      allow delete: if false;
     }
 
     match /{document=**} {

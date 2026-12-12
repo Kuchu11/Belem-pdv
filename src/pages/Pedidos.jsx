@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { observarPedidos } from '../services/consultaPedidos'
 import formatCurrency from '../utils/formatCurrency'
+import AcoesPedido from '../components/AcoesPedido'
 import './Pedidos.css'
 
 const tiposPedido = {
@@ -162,7 +163,7 @@ function DetalhesPagamento({ pedido }) {
   )
 }
 
-function PedidoCard({ pedido }) {
+function PedidoCard({ pedido, bloqueado }) {
   const [expandido, setExpandido] = useState(false)
 
   const tipo = tiposPedido[pedido.tipo]
@@ -245,6 +246,11 @@ function PedidoCard({ pedido }) {
             : 'Pagamento pendente'}
         </span>
       </div>
+
+      <AcoesPedido
+        pedido={pedido}
+        bloqueado={bloqueado}
+      />
 
       <button
         className="pedido-detalhes-botao"
@@ -649,6 +655,7 @@ function Pedidos() {
               <PedidoCard
                 key={pedido.id}
                 pedido={pedido}
+                bloqueado={dadosEmCache}
               />
             ))}
           </div>
