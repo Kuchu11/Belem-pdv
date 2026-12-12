@@ -32,6 +32,33 @@ service cloud.firestore {
         && request.resource.data.ativo is bool;
     }
 
+    function produtoValido() {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll([
+          'nome',
+          'categoriaId',
+          'precoCentavos',
+          'ativo'
+        ])
+        && dados.keys().hasOnly([
+          'nome',
+          'categoriaId',
+          'precoCentavos',
+          'ativo'
+        ])
+        && dados.nome is string
+        && dados.nome.size() > 0
+        && dados.nome.size() <= 120
+        && dados.categoriaId is string
+        && dados.categoriaId.matches('^[a-zA-Z0-9_-]+$')
+        && exists(/databases/$(database)/documents/categorias/$(dados.categoriaId))
+        && dados.precoCentavos is int
+        && dados.precoCentavos >= 0
+        && dados.precoCentavos <= 9999999
+        && dados.ativo is bool;
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -40,6 +67,12 @@ service cloud.firestore {
     match /categorias/{id} {
       allow read: if atendimento();
       allow create, update: if administrador() && categoriaValida();
+      allow delete: if false;
+    }
+
+    match /produtos/{id} {
+      allow read: if atendimento();
+      allow create, update: if administrador() && produtoValido();
       allow delete: if false;
     }
 

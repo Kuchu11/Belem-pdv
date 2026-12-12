@@ -1,0 +1,121 @@
+.produtos-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.produtos-filtros .categorias-search {
+  margin-bottom: 0;
+}
+
+.produtos-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  color-scheme: dark;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.produtos-select:focus {
+  border-color: var(--color-primary);
+}
+
+.produtos-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.produtos-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.produtos-campo .produtos-select {
+  background: var(--color-background);
+  font-size: 16px;
+}
+
+.produtos-categoria {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-bottom: 5px;
+}
+
+.produtos-preco {
+  font-size: 16px;
+  white-space: nowrap;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.produtos-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.produtos-aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.produtos-aviso a {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .produtos-filtros {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .produtos-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .produtos-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .produtos-preco {
+    font-size: 14px;
+    margin-right: 0;
+  }
+
+  .produtos-item-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+
+  .produtos-select {
+    font-size: 16px;
+  }
+
+  .produtos-aviso {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
