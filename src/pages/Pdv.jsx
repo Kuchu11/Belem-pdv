@@ -1,3 +1,4 @@
+import ImpressaoPedido from '../components/ImpressaoPedido'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -47,6 +48,7 @@ function PdvCatalogo({ comanda = null }) {
   const [erroCarrinho, setErroCarrinho] = useState('')
   const [registrando, setRegistrando] = useState(false)
   const [mensagem, setMensagem] = useState('')
+  const [pedidoImpressao, setPedidoImpressao] = useState(null)
 
   useEffect(() => {
     const cancelarProdutos = observarProdutos(
@@ -333,6 +335,33 @@ function PdvCatalogo({ comanda = null }) {
   return (
     <main className="pdv-page">
       <section className="pdv-catalogo">
+        {pedidoImpressao && !modoComanda && (
+  <section className="impressao-venda-finalizada">
+    <div className="impressao-venda-sucesso">
+      <CheckCircle2 size={32} />
+
+      <h3>Pedido registrado com sucesso!</h3>
+
+      <p>
+        Pedido #{pedidoImpressao.slice(-6).toUpperCase()}
+      </p>
+    </div>
+
+    <ImpressaoPedido
+      pedidoId={pedidoImpressao}
+      status="recebido"
+    />
+
+    <button
+      type="button"
+      className="pdv-limpar"
+      onClick={() => setPedidoImpressao(null)}
+    >
+      <X size={18} />
+      Fechar
+    </button>
+  </section>
+)}
         {modoComanda && (
           <>
             <div className="pdv-comanda-banner">
@@ -783,13 +812,20 @@ function PdvCatalogo({ comanda = null }) {
         />
       )}
 
-      {finalizacaoAberta && !modoComanda && (
-        <FinalizacaoPedido
-          carrinho={carrinho}
-          subtotal={subtotal}
-          onFechar={() => setFinalizacaoAberta(false)}
-        />
-      )}
+     {finalizacaoAberta && !modoComanda && (
+  <FinalizacaoPedido
+    carrinho={carrinho}
+    subtotal={subtotal}
+    onFechar={() => setFinalizacaoAberta(false)}
+    onConfirmado={(pedidoId) => {
+      setCarrinho([])
+      setCarrinhoAberto(false)
+      setFinalizacaoAberta(false)
+      setErroCarrinho('')
+      setPedidoImpressao(pedidoId)
+    }}
+  />
+)}
     </main>
   )
 }

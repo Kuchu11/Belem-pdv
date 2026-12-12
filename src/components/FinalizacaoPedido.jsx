@@ -1,3 +1,8 @@
+import {
+  criarIdPedido,
+  montarPagamento,
+  registrarPedido
+} from '../services/pedidos'
 import { useEffect, useRef, useState } from 'react'
 import {
   X,
@@ -63,10 +68,19 @@ const clienteInicial = {
   ...enderecoInicial
 }
 
-function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
+function FinalizacaoPedido({
+  carrinho,
+  subtotal,
+  onFechar,
+  onConfirmado
+}) {
   const dialogRef = useRef(null)
   const buscaRef = useRef(0)
   const salvandoRef = useRef(false)
+const pedidoIdRef = useRef(null)
+
+const [registrandoPedido, setRegistrandoPedido] = useState(false)
+const [erroPedido, setErroPedido] = useState('')
 
   const [tipo, setTipo] = useState('local')
   const [tipoCliente, setTipoCliente] = useState('avulso')
@@ -528,11 +542,131 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
     }
   }
 
-  function fecharFinalizacao() {
-    if (salvandoRef.current) return
+  async function confirmarPedido() {
+  if (
+    salvandoRef.current ||
+    registrandoPedido ||
+    buscandoCliente ||
+    carrinho.length === 0
+  ) return
 
-    onFechar()
+  setErroPedido('')
+
+  if (tipo === 'entrega' && !taxaDisponivel) {
+    setErroPedido('Selecione uma região de entrega válida.')
+    return
   }
+
+  if (identificado && !cliente.nome.trim()) {
+    setErroPedido('Informe o nome do cliente.')
+    return
+  }
+
+  if (
+    identificado &&
+    !clienteEncontrado &&
+    !clienteNaoEncontrado
+  ) {
+    setErroPedido('Pesquise o telefone do cliente primeiro.')
+    return
+  }
+
+  if (tipo === 'entrega') {
+    if (
+      !cliente.nome.trim() ||
+      !cliente.rua.trim() ||
+      !cliente.numero.trim() ||
+      !cliente.bairro.trim()
+    ) {
+      setErroPedido('Preencha os dados completos da entrega.')
+      return
+    }
+  }
+
+  let telefone = ''
+
+  try {
+    if (identificado || tipo === 'entrega') {
+      telefone = normalizarTelefone(cliente.telefone)
+    }
+
+    montarPagamento(
+      valoresPagamento,
+      total,
+      momentoPagamento
+    )
+  } catch (error) {
+    setErroPedido(error.message)
+    return
+  }
+
+  const confirmar = window.confirm(
+    momentoPagamento === 'antecipado'
+      ? `Confirma o recebimento de ${formatCurrency(total)} e o registro do pedido?`
+      : `Confirma o pedido de ${formatCurrency(total)} com pagamento no recebimento?`
+  )
+
+  if (!confirmar) return
+
+  salvandoRef.current = true
+  setSalvando(true)
+  setRegistrandoPedido(true)
+
+  try {
+    if (!pedidoIdRef.current) {
+      pedidoIdRef.current = criarIdPedido()
+    }
+
+    const pedidoId = await registrarPedido(
+      pedidoIdRef.current,
+      {
+        tipo,
+        carrinho,
+        cliente: {
+          ...cliente,
+          nome:
+            tipo === 'local' && !identificado
+              ? 'Consumidor final'
+              : cliente.nome,
+          telefone
+        },
+        clienteId:
+          identificado && clienteEncontrado
+            ? clienteEncontrado.telefone
+            : null,
+        regiaoId:
+          tipo === 'entrega'
+            ? regiaoSelecionada.id
+            : null,
+        subtotalCentavos: subtotal,
+        taxaEntregaCentavos: taxaEntrega,
+        totalCentavos: total,
+        momentoPagamento,
+        valoresPagamento
+      }
+    )
+
+    onConfirmado(pedidoId)
+  } catch (error) {
+    console.error(error)
+
+    setErroPedido(
+      error.code
+        ? 'Não foi possível confirmar o pedido. Confira a conexão antes de tentar novamente.'
+        : error.message
+    )
+  } finally {
+    salvandoRef.current = false
+    setSalvando(false)
+    setRegistrandoPedido(false)
+  }
+}
+
+function fecharFinalizacao() {
+  if (salvandoRef.current || registrandoPedido) return
+
+  onFechar()
+}
 
   return (
     <dialog
@@ -1290,11 +1424,9 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
             </div>
           </section>
 
-          <p className="finalizacao-aviso">
-            O cadastro de clientes e endereços está disponível.
-            O registro definitivo dos pedidos ainda está
-            em desenvolvimento.
-          </p>
+          <button className="pdv-primary" disabled>
+  Confirmar pedido
+</button>
         </fieldset>
       </div>
 
@@ -1337,9 +1469,30 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
           </strong>
         </div>
 
-        <button className="pdv-primary" disabled>
-          Confirmar pedido
-        </button>
+        {erroPedido && (
+  <div className="pdv-erro" role="alert">
+    {erroPedido}
+  </div>
+)}
+
+<button
+  type="button"
+  className="pdv-primary"
+  onClick={confirmarPedido}
+  disabled={
+    salvando ||
+    registrandoPedido ||
+    buscandoCliente ||
+    carrinho.length === 0 ||
+    (tipo === 'entrega' && !taxaDisponivel)
+  }
+>
+  <CheckCircle2 size={20} />
+
+  {registrandoPedido
+    ? 'Registrando pedido...'
+    : 'Confirmar pedido'}
+</button>
 
         <button
           className="pdv-limpar"
