@@ -1,5 +1,10 @@
 import { Routes, Route, Navigate, Link } from 'react-router-dom'
-import { ClipboardList, Settings, Bike, LayoutDashboard, LockKeyhole } from 'lucide-react'
+import {
+  Settings,
+  Bike,
+  LayoutDashboard,
+  LockKeyhole
+} from 'lucide-react'
 import { signOut } from 'firebase/auth'
 import Pdv from '../pages/Pdv'
 import Login from '../pages/Login'
@@ -9,6 +14,7 @@ import Produtos from '../pages/Produtos'
 import Variacoes from '../pages/Variacoes'
 import TaxasEntrega from '../pages/TaxasEntrega'
 import Clientes from '../pages/Clientes'
+import Pedidos from '../pages/Pedidos'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -31,17 +37,45 @@ async function sair() {
 function AreaInicial({ title, description, icon, administrador }) {
   return (
     <div className="session-area">
-      <PagePlaceholder title={title} description={description} icon={icon} />
+      <PagePlaceholder
+        title={title}
+        description={description}
+        icon={icon}
+      />
+
       <div className="session-actions">
         {administrador && (
           <>
-            <Link className="login-button" to="/pdv">Acessar PDV</Link>
-            <Link className="login-button" to="/administracao/categorias">Gerenciar categorias</Link>
-            <Link className="login-button" to="/administracao/produtos">Gerenciar produtos</Link>
-            <Link className="login-button" to="/administracao/taxas-entrega">Gerenciar taxas de entrega</Link>
+            <Link className="login-button" to="/pdv">
+              Acessar PDV
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/categorias"
+            >
+              Gerenciar categorias
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/produtos"
+            >
+              Gerenciar produtos
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/taxas-entrega"
+            >
+              Gerenciar taxas de entrega
+            </Link>
           </>
         )}
-        <button className="login-button" onClick={sair}>Sair da conta</button>
+
+        <button className="login-button" onClick={sair}>
+          Sair da conta
+        </button>
       </div>
     </div>
   )
@@ -51,45 +85,157 @@ function AppRoutes() {
   const session = useSession()
 
   if (session.status === 'loading') {
-    return <AreaInicial title="Carregando" description="Verificando acesso ao sistema..." icon={LockKeyhole} />
+    return (
+      <AreaInicial
+        title="Carregando"
+        description="Verificando acesso ao sistema..."
+        icon={LockKeyhole}
+      />
+    )
   }
 
   if (session.status === 'blocked') {
-    return <AreaInicial title="Acesso bloqueado" description={session.message} icon={LockKeyhole} />
+    return (
+      <AreaInicial
+        title="Acesso bloqueado"
+        description={session.message}
+        icon={LockKeyhole}
+      />
+    )
   }
 
   if (session.status === 'signedout') {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to="/login" replace />}
+        />
       </Routes>
     )
   }
 
   const { usuario } = session
-  const administrador = usuario.perfil === 'administrador'
-  const atendimento = administrador || usuario.perfil === 'atendente'
+
+  const administrador =
+    usuario.perfil === 'administrador'
+
+  const atendimento =
+    administrador || usuario.perfil === 'atendente'
+
   const destino = destinos[usuario.perfil]
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={destino} replace />} />
-      <Route path="/login" element={<Navigate to={destino} replace />} />
-      <Route element={atendimento ? <SystemLayout usuario={usuario} onLogout={sair} /> : <Navigate to={destino} replace />}>
+      <Route
+        path="/"
+        element={<Navigate to={destino} replace />}
+      />
+
+      <Route
+        path="/login"
+        element={<Navigate to={destino} replace />}
+      />
+
+      <Route
+        element={
+          atendimento
+            ? <SystemLayout usuario={usuario} onLogout={sair} />
+            : <Navigate to={destino} replace />
+        }
+      >
         <Route path="/pdv" element={<Pdv />} />
+
         <Route path="/mesas" element={<Mesas />} />
-        <Route path="/pedidos" element={<PagePlaceholder title="Pedidos" description="Gerenciamento de pedidos" icon={ClipboardList} />} />
+
+        <Route path="/pedidos" element={<Pedidos />} />
+
         <Route path="/clientes" element={<Clientes />} />
-        <Route path="/configuracoes" element={<PagePlaceholder title="Configurações" description="Configurações do sistema e impressora" icon={Settings} />} />
+
+        <Route
+          path="/configuracoes"
+          element={
+            <PagePlaceholder
+              title="Configurações"
+              description="Configurações do sistema e impressora"
+              icon={Settings}
+            />
+          }
+        />
       </Route>
-      <Route path="/administracao" element={administrador ? <AreaInicial title="Administração" description={`Bem-vindo, ${usuario.nome}`} icon={LayoutDashboard} administrador /> : <Navigate to={destino} replace />} />
-      <Route path="/administracao/categorias" element={administrador ? <Categorias /> : <Navigate to={destino} replace />} />
-      <Route path="/administracao/produtos" element={administrador ? <Produtos /> : <Navigate to={destino} replace />} />
-      <Route path="/administracao/produtos/:produtoId/opcoes" element={administrador ? <Variacoes /> : <Navigate to={destino} replace />} />
-      <Route path="/administracao/taxas-entrega" element={administrador ? <TaxasEntrega /> : <Navigate to={destino} replace />} />
-      <Route path="/entregas" element={usuario.perfil === 'entregador' ? <AreaInicial title="Minhas entregas" description={`Bem-vindo, ${usuario.nome}`} icon={Bike} /> : <Navigate to={destino} replace />} />
-      <Route path="*" element={<Navigate to={destino} replace />} />
+
+      <Route
+        path="/administracao"
+        element={
+          administrador
+            ? (
+              <AreaInicial
+                title="Administração"
+                description={`Bem-vindo, ${usuario.nome}`}
+                icon={LayoutDashboard}
+                administrador
+              />
+            )
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/administracao/categorias"
+        element={
+          administrador
+            ? <Categorias />
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/administracao/produtos"
+        element={
+          administrador
+            ? <Produtos />
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/administracao/produtos/:produtoId/opcoes"
+        element={
+          administrador
+            ? <Variacoes />
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/administracao/taxas-entrega"
+        element={
+          administrador
+            ? <TaxasEntrega />
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/entregas"
+        element={
+          usuario.perfil === 'entregador'
+            ? (
+              <AreaInicial
+                title="Minhas entregas"
+                description={`Bem-vindo, ${usuario.nome}`}
+                icon={Bike}
+              />
+            )
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to={destino} replace />}
+      />
     </Routes>
   )
 }
