@@ -15,6 +15,7 @@ import TaxasEntrega from '../pages/TaxasEntrega'
 import Clientes from '../pages/Clientes'
 import Pedidos from '../pages/Pedidos'
 import Entregas from '../pages/Entregas'
+import Financeiro from '../pages/Financeiro'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -74,6 +75,13 @@ function AreaInicial({
               to="/administracao/taxas-entrega"
             >
               Gerenciar taxas de entrega
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/financeiro"
+            >
+              Controle financeiro
             </Link>
           </>
         )}
@@ -227,6 +235,15 @@ function AppRoutes() {
         element={
           administrador
             ? <TaxasEntrega />
+            : <Navigate to={destino} replace />
+        }
+      />
+
+      <Route
+        path="/administracao/financeiro"
+        element={
+          administrador
+            ? <Financeiro />
             : <Navigate to={destino} replace />
         }
       />
