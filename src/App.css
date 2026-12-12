@@ -40,3 +40,20 @@
   font-size: 13px;
   color: var(--color-text-secondary);
 }
+.system-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.system-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.system-content .app {
+  flex: 1;
+  min-height: 0;
+}
