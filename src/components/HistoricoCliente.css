@@ -1,0 +1,133 @@
+.historico-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.historico-cliente-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.historico-cliente-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.historico-cliente-header h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.historico-cliente-header p,
+.historico-cliente-secundario {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.historico-cliente-header > strong {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.historico-cliente-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.historico-status {
+  padding: 6px 10px;
+  background: var(--color-surface);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.historico-status.pago,
+.historico-status.concluido,
+.historico-status.pronto {
+  background: #052e16;
+  color: #86efac;
+}
+
+.historico-status.pendente,
+.historico-status.estornado,
+.historico-status.em_preparacao {
+  background: #422006;
+  color: #fde68a;
+}
+
+.historico-status.cancelado {
+  background: #450a0a;
+  color: #fca5a5;
+}
+
+.historico-status.recebido {
+  background: #172554;
+  color: #93c5fd;
+}
+
+.historico-status.em_entrega {
+  background: #2e1065;
+  color: #c4b5fd;
+}
+
+.historico-cliente-detalhes {
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+
+.historico-cliente-detalhes summary {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.historico-cliente-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.historico-cliente-item-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  padding: 6px 0;
+}
+
+.historico-cliente-item-total > strong:last-child {
+  white-space: nowrap;
+}
+
+.historico-cliente-item p {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 600px) {
+  .historico-cliente-pedido {
+    padding: 12px;
+  }
+
+  .historico-cliente-header h3 {
+    font-size: 13px;
+  }
+
+  .historico-cliente-header > strong {
+    font-size: 15px;
+  }
+}

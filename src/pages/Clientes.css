@@ -44,3 +44,31 @@
   .clientes-campos-grid { grid-template-columns: 1fr; }
   .clientes-acoes > button { flex: 1; }
 }
+.clientes-cep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.clientes-cep .clientes-secundario {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.clientes-cep input {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .clientes-cep {
+    gap: 8px;
+  }
+
+  .clientes-cep .clientes-secundario {
+    padding: 10px;
+    font-size: 12px;
+  }
+}

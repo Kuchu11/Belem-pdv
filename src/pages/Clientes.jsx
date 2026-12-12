@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Search, UserRound, MapPin, Plus, Pencil, Save, X } from 'lucide-react'
+import {
+  Search,
+  UserRound,
+  MapPin,
+  Plus,
+  Pencil,
+  Save,
+  X
+} from 'lucide-react'
 import {
   normalizarTelefone,
   buscarCliente,
@@ -10,6 +18,8 @@ import {
   observarEnderecos
 } from '../services/clientes'
 import { observarTaxasEntrega } from '../services/taxasEntrega'
+import { consultarCep } from '../services/cep'
+import HistoricoCliente from '../components/HistoricoCliente'
 import './Clientes.css'
 
 const camposEndereco = [
@@ -23,8 +33,14 @@ const camposEndereco = [
 ]
 
 const enderecoVazio = {
-  apelido: '', cep: '', rua: '', numero: '', bairro: '',
-  complemento: '', referencia: '', regiaoId: ''
+  apelido: '',
+  cep: '',
+  rua: '',
+  numero: '',
+  bairro: '',
+  complemento: '',
+  referencia: '',
+  regiaoId: ''
 }
 
 function CadastroCliente({ telefone, encontrado, onVoltar }) {
@@ -36,7 +52,9 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
 
   async function salvar(event) {
     event.preventDefault()
+
     if (salvando) return
+
     setSalvando(true)
     setErro('')
     setMensagem('')
@@ -44,16 +62,27 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
     try {
       if (cliente) {
         const nomeAtual = await editarCliente(telefone, nome)
-        setCliente((anterior) => ({ ...anterior, nome: nomeAtual }))
+
+        setCliente((anterior) => ({
+          ...anterior,
+          nome: nomeAtual
+        }))
+
         setNome(nomeAtual)
       } else {
         const novo = await cadastrarCliente(telefone, nome)
+
         setCliente(novo)
         setNome(novo.nome)
       }
+
       setMensagem('Cliente salvo com sucesso.')
     } catch (error) {
-      setErro(error.code ? 'Não foi possível salvar o cliente.' : error.message)
+      setErro(
+        error.code
+          ? 'Não foi possível salvar o cliente.'
+          : error.message
+      )
     } finally {
       setSalvando(false)
     }
@@ -64,25 +93,75 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
       <section className="clientes-painel">
         <div className="clientes-painel-heading">
           <UserRound size={23} />
+
           <div>
-            <h2>{cliente ? 'Cliente cadastrado' : 'Novo cliente'}</h2>
+            <h2>
+              {cliente ? 'Cliente cadastrado' : 'Novo cliente'}
+            </h2>
+
             <p>Telefone: {telefone}</p>
           </div>
-          <button className="clientes-secundario" onClick={onVoltar} disabled={salvando}>Nova busca</button>
+
+          <button
+            className="clientes-secundario"
+            onClick={onVoltar}
+            disabled={salvando}
+          >
+            Nova busca
+          </button>
         </div>
-        <form className="clientes-form" onSubmit={salvar}>
+
+        <form
+          className="clientes-form"
+          onSubmit={salvar}
+        >
           <label className="clientes-campo">
             Nome do cliente
-            <input value={nome} onChange={(event) => setNome(event.target.value)} maxLength={120} required disabled={salvando} />
+
+            <input
+              value={nome}
+              onChange={(event) => setNome(event.target.value)}
+              maxLength={120}
+              required
+              disabled={salvando}
+            />
           </label>
-          {erro && <p className="clientes-erro" role="alert">{erro}</p>}
-          {mensagem && <p className="clientes-sucesso" role="status">{mensagem}</p>}
-          <button className="clientes-primario" disabled={salvando || (cliente && nome.trim() === cliente.nome)}>
-            <Save size={18} />{salvando ? 'Salvando...' : 'Salvar cliente'}
+
+          {erro && (
+            <p className="clientes-erro" role="alert">
+              {erro}
+            </p>
+          )}
+
+          {mensagem && (
+            <p className="clientes-sucesso" role="status">
+              {mensagem}
+            </p>
+          )}
+
+          <button
+            className="clientes-primario"
+            disabled={
+              salvando ||
+              (cliente && nome.trim() === cliente.nome)
+            }
+          >
+            <Save size={18} />
+
+            {salvando ? 'Salvando...' : 'Salvar cliente'}
           </button>
         </form>
       </section>
-      {cliente && <EnderecosCliente telefone={telefone} />}
+
+      {cliente && (
+        <>
+          <EnderecosCliente telefone={telefone} />
+          <HistoricoCliente
+            key={telefone}
+            telefone={telefone}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -99,39 +178,106 @@ function EnderecosCliente({ telefone }) {
   const [erroLeitura, setErroLeitura] = useState('')
   const [erroRegioes, setErroRegioes] = useState('')
   const [carregandoRegioes, setCarregandoRegioes] = useState(true)
+  const [buscandoCep, setBuscandoCep] = useState(false)
+  const [mensagemCep, setMensagemCep] = useState('')
 
-  useEffect(() => observarEnderecos(telefone, (dados) => {
-    setEnderecos(dados)
-    setCarregando(false)
-    setErroLeitura('')
-  }, () => {
-    setErroLeitura('Não foi possível carregar os endereços.')
-    setCarregando(false)
-  }), [telefone])
+  const ocupado = salvando || buscandoCep
 
-  useEffect(() => observarTaxasEntrega((dados) => {
-    setRegioes(dados)
-    setErroRegioes('')
-    setCarregandoRegioes(false)
-  }, () => {
-    setErroRegioes('Não foi possível carregar as regiões.')
-    setCarregandoRegioes(false)
-  }), [])
+  useEffect(() => observarEnderecos(
+    telefone,
+    (dados) => {
+      setEnderecos(dados)
+      setCarregando(false)
+      setErroLeitura('')
+    },
+    () => {
+      setErroLeitura(
+        'Não foi possível carregar os endereços.'
+      )
+
+      setCarregando(false)
+    }
+  ), [telefone])
+
+  useEffect(() => observarTaxasEntrega(
+    (dados) => {
+      setRegioes(dados)
+      setErroRegioes('')
+      setCarregandoRegioes(false)
+    },
+    () => {
+      setErroRegioes(
+        'Não foi possível carregar as regiões.'
+      )
+
+      setCarregandoRegioes(false)
+    }
+  ), [])
 
   function abrirFormulario(endereco = null) {
+    if (ocupado) return
+
     setEditando(endereco?.id || null)
-    setForm(endereco ? { ...enderecoVazio, ...endereco } : { ...enderecoVazio })
+
+    setForm(
+      endereco
+        ? { ...enderecoVazio, ...endereco }
+        : { ...enderecoVazio }
+    )
+
     setErro('')
+    setMensagemCep('')
     setAberto(true)
   }
 
   function alterarCampo(campo, valor) {
-    setForm((anterior) => ({ ...anterior, [campo]: valor }))
+    setErro('')
+    setMensagemCep('')
+
+    setForm((anterior) => ({
+      ...anterior,
+      [campo]: valor
+    }))
+  }
+
+  async function buscarCep() {
+    if (ocupado) return
+
+    setErro('')
+    setMensagemCep('')
+    setBuscandoCep(true)
+
+    try {
+      const endereco = await consultarCep(form.cep)
+
+      setForm((anterior) => ({
+        ...anterior,
+        cep: endereco.cep,
+        rua: endereco.rua || '',
+        bairro: endereco.bairro || '',
+        regiaoId: ''
+      }))
+
+      const localidade = [
+        endereco.cidade,
+        endereco.estado
+      ].filter(Boolean).join(' - ')
+
+      setMensagemCep(
+        `CEP localizado em ${localidade}. Confira os dados e selecione a região de entrega.`
+      )
+    } catch (error) {
+      setErro(error.message)
+    } finally {
+      setBuscandoCep(false)
+    }
   }
 
   async function salvar(event) {
     event.preventDefault()
-    if (salvando) return
+
+    if (ocupado) return
+
     setSalvando(true)
     setErro('')
 
@@ -141,9 +287,15 @@ function EnderecosCliente({ telefone }) {
       } else {
         await cadastrarEndereco(telefone, form)
       }
+
       setAberto(false)
+      setMensagemCep('')
     } catch (error) {
-      setErro(error.code ? 'Não foi possível salvar o endereço.' : error.message)
+      setErro(
+        error.code
+          ? 'Não foi possível salvar o endereço.'
+          : error.message
+      )
     } finally {
       setSalvando(false)
     }
@@ -153,52 +305,250 @@ function EnderecosCliente({ telefone }) {
     <section className="clientes-painel">
       <div className="clientes-painel-heading">
         <MapPin size={23} />
-        <div><h2>Endereços</h2><p>{enderecos.length} endereço(s) cadastrado(s)</p></div>
-        <button className="clientes-primario" onClick={() => abrirFormulario()} disabled={salvando || carregando || Boolean(erroLeitura)}><Plus size={18} />Novo endereço</button>
+
+        <div>
+          <h2>Endereços</h2>
+
+          <p>
+            {enderecos.length} endereço(s) cadastrado(s)
+          </p>
+        </div>
+
+        <button
+          className="clientes-primario"
+          onClick={() => abrirFormulario()}
+          disabled={
+            ocupado ||
+            carregando ||
+            Boolean(erroLeitura)
+          }
+        >
+          <Plus size={18} />
+          Novo endereço
+        </button>
       </div>
-      {erroLeitura && <p className="clientes-erro" role="alert">{erroLeitura}</p>}
+
+      {erroLeitura && (
+        <p className="clientes-erro" role="alert">
+          {erroLeitura}
+        </p>
+      )}
+
       {aberto && (
-        <form className="clientes-form clientes-endereco-form" onSubmit={salvar}>
-          <h3>{editando ? 'Editar endereço' : 'Novo endereço'}</h3>
+        <form
+          className="clientes-form clientes-endereco-form"
+          onSubmit={salvar}
+        >
+          <h3>
+            {editando ? 'Editar endereço' : 'Novo endereço'}
+          </h3>
+
           <div className="clientes-campos-grid">
-            {camposEndereco.map((campo) => (
-              <label className="clientes-campo" key={campo.id}>
-                {campo.nome}
-                <input value={form[campo.id]} placeholder={campo.exemplo} maxLength={campo.limite} required={campo.obrigatorio} disabled={salvando} inputMode={campo.id === 'cep' ? 'numeric' : undefined} onChange={(event) => alterarCampo(campo.id, event.target.value)} />
-              </label>
-            ))}
+            {camposEndereco.map((campo) =>
+              campo.id === 'cep' ? (
+                <div
+                  className="clientes-cep"
+                  key={campo.id}
+                >
+                  <label className="clientes-campo">
+                    CEP (opcional)
+
+                    <input
+                      value={form.cep}
+                      placeholder="00000-000"
+                      maxLength={9}
+                      inputMode="numeric"
+                      disabled={ocupado}
+                      onChange={(event) =>
+                        alterarCampo('cep', event.target.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          buscarCep()
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    className="clientes-secundario"
+                    onClick={buscarCep}
+                    disabled={
+                      ocupado ||
+                      !/^\d{5}-?\d{3}$/.test(form.cep.trim())
+                    }
+                  >
+                    <Search size={18} />
+
+                    {buscandoCep ? 'Buscando...' : 'Buscar CEP'}
+                  </button>
+                </div>
+              ) : (
+                <label
+                  className="clientes-campo"
+                  key={campo.id}
+                >
+                  {campo.nome}
+
+                  <input
+                    value={form[campo.id]}
+                    placeholder={campo.exemplo}
+                    maxLength={campo.limite}
+                    required={campo.obrigatorio}
+                    disabled={ocupado}
+                    onChange={(event) =>
+                      alterarCampo(campo.id, event.target.value)
+                    }
+                  />
+                </label>
+              )
+            )}
+
             <label className="clientes-campo">
               Região de entrega
-              <select value={form.regiaoId} disabled={salvando || carregandoRegioes || Boolean(erroRegioes)} onChange={(event) => alterarCampo('regiaoId', event.target.value)}>
-                <option value="">Definir posteriormente</option>
-                {form.regiaoId && !regioes.some((regiao) => regiao.id === form.regiaoId) && <option value={form.regiaoId}>Região não carregada</option>}
-                {regioes.map((regiao) => <option key={regiao.id} value={regiao.id} disabled={!regiao.ativo}>{regiao.nome}{!regiao.ativo ? ' (inativa)' : ''}</option>)}
+
+              <select
+                value={form.regiaoId}
+                disabled={
+                  ocupado ||
+                  carregandoRegioes ||
+                  Boolean(erroRegioes)
+                }
+                onChange={(event) =>
+                  alterarCampo('regiaoId', event.target.value)
+                }
+              >
+                <option value="">
+                  Definir posteriormente
+                </option>
+
+                {form.regiaoId &&
+                  !regioes.some(
+                    (regiao) => regiao.id === form.regiaoId
+                  ) && (
+                    <option value={form.regiaoId}>
+                      Região não carregada
+                    </option>
+                  )}
+
+                {regioes.map((regiao) => (
+                  <option
+                    key={regiao.id}
+                    value={regiao.id}
+                    disabled={!regiao.ativo}
+                  >
+                    {regiao.nome}
+                    {!regiao.ativo ? ' (inativa)' : ''}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
-          {erroRegioes && <p className="clientes-erro">{erroRegioes} Você pode cadastrar o endereço sem definir a região.</p>}
-          {erro && <p className="clientes-erro" role="alert">{erro}</p>}
+
+          {mensagemCep && (
+            <p className="clientes-sucesso" role="status">
+              {mensagemCep}
+            </p>
+          )}
+
+          {erroRegioes && (
+            <p className="clientes-erro">
+              {erroRegioes} Você pode cadastrar o endereço sem definir a região.
+            </p>
+          )}
+
+          {erro && (
+            <p className="clientes-erro" role="alert">
+              {erro}
+            </p>
+          )}
+
           <div className="clientes-acoes">
-            <button type="button" className="clientes-secundario" onClick={() => setAberto(false)} disabled={salvando}><X size={18} />Cancelar</button>
-            <button className="clientes-primario" disabled={salvando}><Save size={18} />{salvando ? 'Salvando...' : 'Salvar endereço'}</button>
+            <button
+              type="button"
+              className="clientes-secundario"
+              onClick={() => setAberto(false)}
+              disabled={ocupado}
+            >
+              <X size={18} />
+              Cancelar
+            </button>
+
+            <button
+              className="clientes-primario"
+              disabled={ocupado}
+            >
+              <Save size={18} />
+
+              {salvando
+                ? 'Salvando...'
+                : 'Salvar endereço'}
+            </button>
           </div>
         </form>
       )}
-      {carregando ? <p className="clientes-vazio">Carregando endereços...</p> : !erroLeitura && (
-        enderecos.length === 0 ? <p className="clientes-vazio">Nenhum endereço cadastrado.</p> : (
+
+      {carregando ? (
+        <p className="clientes-vazio">
+          Carregando endereços...
+        </p>
+      ) : !erroLeitura && (
+        enderecos.length === 0 ? (
+          <p className="clientes-vazio">
+            Nenhum endereço cadastrado.
+          </p>
+        ) : (
           <div className="clientes-enderecos">
             {enderecos.map((endereco) => (
-              <article className="clientes-endereco" key={endereco.id}>
+              <article
+                className="clientes-endereco"
+                key={endereco.id}
+              >
                 <MapPin size={22} />
+
                 <div>
                   <h3>{endereco.apelido}</h3>
-                  <p>{endereco.rua}, {endereco.numero} — {endereco.bairro}</p>
-                  {endereco.complemento && <p>{endereco.complemento}</p>}
-                  {endereco.cep && <p>CEP: {endereco.cep}</p>}
-                  {endereco.referencia && <p>Referência: {endereco.referencia}</p>}
-                  <p>Região: {regioes.find((regiao) => regiao.id === endereco.regiaoId)?.nome || 'Não definida'}</p>
+
+                  <p>
+                    {endereco.rua}, {endereco.numero}
+                    {' — '}
+                    {endereco.bairro}
+                  </p>
+
+                  {endereco.complemento && (
+                    <p>{endereco.complemento}</p>
+                  )}
+
+                  {endereco.cep && (
+                    <p>CEP: {endereco.cep}</p>
+                  )}
+
+                  {endereco.referencia && (
+                    <p>
+                      Referência: {endereco.referencia}
+                    </p>
+                  )}
+
+                  <p>
+                    Região: {
+                      regioes.find(
+                        (regiao) =>
+                          regiao.id === endereco.regiaoId
+                      )?.nome || 'Não definida'
+                    }
+                  </p>
                 </div>
-                <button className="clientes-secundario" disabled={salvando} onClick={() => abrirFormulario(endereco)} aria-label={`Editar ${endereco.apelido}`}><Pencil size={18} /></button>
+
+                <button
+                  className="clientes-secundario"
+                  disabled={ocupado}
+                  onClick={() => abrirFormulario(endereco)}
+                  aria-label={`Editar ${endereco.apelido}`}
+                >
+                  <Pencil size={18} />
+                </button>
               </article>
             ))}
           </div>
@@ -216,7 +566,9 @@ function Clientes() {
 
   async function pesquisar(event) {
     event.preventDefault()
+
     if (buscando) return
+
     setErro('')
     setResultado(null)
     setBuscando(true)
@@ -224,9 +576,17 @@ function Clientes() {
     try {
       const numero = normalizarTelefone(telefone)
       const cliente = await buscarCliente(numero)
-      setResultado({ telefone: numero, cliente })
+
+      setResultado({
+        telefone: numero,
+        cliente
+      })
     } catch (error) {
-      setErro(error.code ? 'Não foi possível consultar o cliente.' : error.message)
+      setErro(
+        error.code
+          ? 'Não foi possível consultar o cliente.'
+          : error.message
+      )
     } finally {
       setBuscando(false)
     }
@@ -234,19 +594,67 @@ function Clientes() {
 
   return (
     <main className="clientes-page">
-      <header className="clientes-heading"><h1>Clientes</h1><p>Cadastro e gerenciamento de endereços</p></header>
+      <header className="clientes-heading">
+        <h1>Clientes</h1>
+
+        <p>
+          Cadastro, endereços e histórico de pedidos
+        </p>
+      </header>
+
       {!resultado ? (
         <section className="clientes-painel">
-          <form className="clientes-form" onSubmit={pesquisar}>
-            <label className="clientes-campo">Telefone com DDD
-              <input type="tel" value={telefone} onChange={(event) => setTelefone(event.target.value)} placeholder="(85) 99999-9999" maxLength={24} required disabled={buscando} />
+          <form
+            className="clientes-form"
+            onSubmit={pesquisar}
+          >
+            <label className="clientes-campo">
+              Telefone com DDD
+
+              <input
+                type="tel"
+                value={telefone}
+                onChange={(event) =>
+                  setTelefone(event.target.value)
+                }
+                placeholder="(85) 99999-9999"
+                maxLength={24}
+                required
+                disabled={buscando}
+              />
             </label>
-            <button className="clientes-primario" disabled={buscando}><Search size={20} />{buscando ? 'Buscando...' : 'Buscar cliente'}</button>
-            {erro && <p className="clientes-erro" role="alert">{erro}</p>}
+
+            <button
+              className="clientes-primario"
+              disabled={buscando}
+            >
+              <Search size={20} />
+
+              {buscando ? 'Buscando...' : 'Buscar cliente'}
+            </button>
+
+            {erro && (
+              <p className="clientes-erro" role="alert">
+                {erro}
+              </p>
+            )}
           </form>
-          <p className="clientes-vazio">Pesquise pelo telefone para consultar ou cadastrar um cliente.</p>
+
+          <p className="clientes-vazio">
+            Pesquise pelo telefone para consultar ou cadastrar um cliente.
+          </p>
         </section>
-      ) : <CadastroCliente key={resultado.telefone} telefone={resultado.telefone} encontrado={resultado.cliente} onVoltar={() => { setResultado(null); setTelefone('') }} />}
+      ) : (
+        <CadastroCliente
+          key={resultado.telefone}
+          telefone={resultado.telefone}
+          encontrado={resultado.cliente}
+          onVoltar={() => {
+            setResultado(null)
+            setTelefone('')
+          }}
+        />
+      )}
     </main>
   )
 }
