@@ -5,8 +5,10 @@ import {
   ShoppingBag,
   Bike,
   Wallet,
-  ArrowLeft
+  ArrowLeft,
+  MapPin
 } from 'lucide-react'
+import { observarTaxasEntrega } from '../services/taxasEntrega'
 import formatCurrency from '../utils/formatCurrency'
 import './FinalizacaoPedido.css'
 
@@ -22,6 +24,11 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   const [tipo, setTipo] = useState('local')
   const [momentoPagamento, setMomentoPagamento] =
     useState('antecipado')
+
+  const [taxas, setTaxas] = useState([])
+  const [regiaoId, setRegiaoId] = useState('')
+  const [carregandoTaxas, setCarregandoTaxas] = useState(true)
+  const [erroTaxas, setErroTaxas] = useState('')
 
   const [cliente, setCliente] = useState({
     nome: '',
@@ -40,6 +47,42 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
     return () => dialog.close()
   }, [])
+
+  useEffect(() => {
+    return observarTaxasEntrega(
+      (dados) => {
+        setTaxas(dados)
+        setCarregandoTaxas(false)
+        setErroTaxas('')
+      },
+      () => {
+        setErroTaxas(
+          'Não foi possível carregar as regiões de entrega.'
+        )
+        setCarregandoTaxas(false)
+      }
+    )
+  }, [])
+
+  const regioesAtivas = taxas.filter(
+    (taxa) => taxa.ativo
+  )
+
+  const regiaoSelecionada = regioesAtivas.find(
+    (taxa) => taxa.id === regiaoId
+  )
+
+  const taxaDisponivel =
+    !carregandoTaxas &&
+    !erroTaxas &&
+    Boolean(regiaoSelecionada)
+
+  const taxaEntrega =
+    tipo === 'entrega' && taxaDisponivel
+      ? regiaoSelecionada.taxaCentavos
+      : 0
+
+  const total = subtotal + taxaEntrega
 
   const totalItens = carrinho.reduce(
     (total, item) => total + item.quantidade,
@@ -142,81 +185,171 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
         )}
 
         {tipo === 'entrega' && (
-          <section className="finalizacao-section">
-            <h3>Endereço de entrega</h3>
+          <>
+            <section className="finalizacao-section">
+              <h3>
+                <MapPin size={20} />
+                Região de entrega
+              </h3>
 
-            <div className="finalizacao-endereco">
               <label className="finalizacao-campo">
-                Rua
+                Selecione a região
+
+                <select
+                  value={regiaoSelecionada?.id || ''}
+                  onChange={(event) =>
+                    setRegiaoId(event.target.value)
+                  }
+                  disabled={
+                    carregandoTaxas ||
+                    Boolean(erroTaxas) ||
+                    regioesAtivas.length === 0
+                  }
+                >
+                  <option value="">
+                    {carregandoTaxas
+                      ? 'Carregando regiões...'
+                      : 'Selecione uma região'}
+                  </option>
+
+                  {regioesAtivas.map((regiao) => (
+                    <option
+                      key={regiao.id}
+                      value={regiao.id}
+                    >
+                      {regiao.nome} — {
+                        regiao.taxaCentavos === 0
+                          ? 'Grátis'
+                          : formatCurrency(regiao.taxaCentavos)
+                      }
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {erroTaxas && (
+                <div className="pdv-erro" role="alert">
+                  {erroTaxas}
+                </div>
+              )}
+
+              {!carregandoTaxas &&
+                !erroTaxas &&
+                regioesAtivas.length === 0 && (
+                  <div className="pdv-erro" role="alert">
+                    Nenhuma região está disponível para entrega.
+                  </div>
+                )}
+
+              {!carregandoTaxas &&
+                !erroTaxas &&
+                regiaoId &&
+                !regiaoSelecionada && (
+                  <div className="pdv-erro" role="alert">
+                    A região selecionada não está mais disponível.
+                    Selecione outra região.
+                  </div>
+                )}
+
+              {taxaDisponivel && (
+                <div className="finalizacao-regiao-resumo">
+                  <div>
+                    <MapPin size={20} />
+
+                    <div>
+                      <strong>
+                        {regiaoSelecionada.nome}
+                      </strong>
+
+                      <span>Entrega disponível</span>
+                    </div>
+                  </div>
+
+                  <strong>
+                    {taxaEntrega === 0
+                      ? 'Grátis'
+                      : formatCurrency(taxaEntrega)}
+                  </strong>
+                </div>
+              )}
+            </section>
+
+            <section className="finalizacao-section">
+              <h3>Endereço de entrega</h3>
+
+              <div className="finalizacao-endereco">
+                <label className="finalizacao-campo">
+                  Rua
+
+                  <input
+                    type="text"
+                    placeholder="Nome da rua"
+                    maxLength={150}
+                    value={cliente.rua}
+                    onChange={(event) =>
+                      alterarCliente('rua', event.target.value)
+                    }
+                  />
+                </label>
+
+                <label className="finalizacao-campo">
+                  Número
+
+                  <input
+                    type="text"
+                    placeholder="Nº"
+                    maxLength={20}
+                    value={cliente.numero}
+                    onChange={(event) =>
+                      alterarCliente('numero', event.target.value)
+                    }
+                  />
+                </label>
+              </div>
+
+              <label className="finalizacao-campo">
+                Bairro
 
                 <input
                   type="text"
-                  placeholder="Nome da rua"
+                  placeholder="Informe o bairro"
+                  maxLength={100}
+                  value={cliente.bairro}
+                  onChange={(event) =>
+                    alterarCliente('bairro', event.target.value)
+                  }
+                />
+              </label>
+
+              <label className="finalizacao-campo">
+                Complemento
+
+                <input
+                  type="text"
+                  placeholder="Casa, apartamento..."
+                  maxLength={120}
+                  value={cliente.complemento}
+                  onChange={(event) =>
+                    alterarCliente('complemento', event.target.value)
+                  }
+                />
+              </label>
+
+              <label className="finalizacao-campo">
+                Ponto de referência
+
+                <input
+                  type="text"
+                  placeholder="Ex.: Próximo à praça"
                   maxLength={150}
-                  value={cliente.rua}
+                  value={cliente.referencia}
                   onChange={(event) =>
-                    alterarCliente('rua', event.target.value)
+                    alterarCliente('referencia', event.target.value)
                   }
                 />
               </label>
-
-              <label className="finalizacao-campo">
-                Número
-
-                <input
-                  type="text"
-                  placeholder="Nº"
-                  maxLength={20}
-                  value={cliente.numero}
-                  onChange={(event) =>
-                    alterarCliente('numero', event.target.value)
-                  }
-                />
-              </label>
-            </div>
-
-            <label className="finalizacao-campo">
-              Bairro ou região
-
-              <input
-                type="text"
-                placeholder="Informe o bairro"
-                maxLength={100}
-                value={cliente.bairro}
-                onChange={(event) =>
-                  alterarCliente('bairro', event.target.value)
-                }
-              />
-            </label>
-
-            <label className="finalizacao-campo">
-              Complemento
-
-              <input
-                type="text"
-                placeholder="Casa, apartamento..."
-                maxLength={120}
-                value={cliente.complemento}
-                onChange={(event) =>
-                  alterarCliente('complemento', event.target.value)
-                }
-              />
-            </label>
-
-            <label className="finalizacao-campo">
-              Ponto de referência
-
-              <input
-                type="text"
-                placeholder="Ex.: Próximo à praça"
-                maxLength={150}
-                value={cliente.referencia}
-                onChange={(event) =>
-                  alterarCliente('referencia', event.target.value)
-                }
-              />
-            </label>
-          </section>
+            </section>
+          </>
         )}
 
         <section className="finalizacao-section">
@@ -316,25 +449,36 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
 
       <footer className="pdv-modal-footer">
         <div className="pdv-subtotal">
-          <span>Subtotal</span>
+          <span>Subtotal dos produtos</span>
           <strong>{formatCurrency(subtotal)}</strong>
         </div>
 
         {tipo === 'entrega' && (
           <div className="pdv-subtotal">
             <span>Taxa de entrega</span>
-            <strong className="finalizacao-taxa">
-              A definir
+
+            <strong className={
+              taxaDisponivel
+                ? 'finalizacao-taxa-confirmada'
+                : 'finalizacao-taxa'
+            }>
+              {!taxaDisponivel
+                ? 'A definir'
+                : taxaEntrega === 0
+                  ? 'Grátis'
+                  : formatCurrency(taxaEntrega)}
             </strong>
           </div>
         )}
 
         <div className="pdv-total">
           <span>
-            {tipo === 'entrega' ? 'Total parcial' : 'Total'}
+            {tipo === 'entrega' && !taxaDisponivel
+              ? 'Total parcial'
+              : 'Total'}
           </span>
 
-          <strong>{formatCurrency(subtotal)}</strong>
+          <strong>{formatCurrency(total)}</strong>
         </div>
 
         <button className="pdv-primary" disabled>
