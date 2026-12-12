@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PDV Belém</string>
+    <string name="title_activity_main">PDV Belém</string>
+    <string name="package_name">com.belem.pdv</string>
+    <string name="custom_url_scheme">com.belem.pdv</string>
+</resources>
