@@ -24,28 +24,24 @@ service cloud.firestore {
     }
 
     function categoriaValida() {
-      return request.resource.data.keys().hasAll(['nome', 'ativo'])
-        && request.resource.data.keys().hasOnly(['nome', 'ativo'])
-        && request.resource.data.nome is string
-        && request.resource.data.nome.size() > 0
-        && request.resource.data.nome.size() <= 80
-        && request.resource.data.ativo is bool;
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll(['nome', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'ativo'])
+        && dados.nome is string
+        && dados.nome.size() > 0
+        && dados.nome.size() <= 80
+        && dados.ativo is bool;
     }
 
     function produtoValido() {
       let dados = request.resource.data;
 
       return dados.keys().hasAll([
-          'nome',
-          'categoriaId',
-          'precoCentavos',
-          'ativo'
+          'nome', 'categoriaId', 'precoCentavos', 'ativo'
         ])
         && dados.keys().hasOnly([
-          'nome',
-          'categoriaId',
-          'precoCentavos',
-          'ativo'
+          'nome', 'categoriaId', 'precoCentavos', 'ativo'
         ])
         && dados.nome is string
         && dados.nome.size() > 0
@@ -63,16 +59,10 @@ service cloud.firestore {
       let dados = request.resource.data;
 
       return dados.keys().hasAll([
-          'nome',
-          'minimo',
-          'maximo',
-          'ativo'
+          'nome', 'minimo', 'maximo', 'ativo'
         ])
         && dados.keys().hasOnly([
-          'nome',
-          'minimo',
-          'maximo',
-          'ativo'
+          'nome', 'minimo', 'maximo', 'ativo'
         ])
         && dados.nome is string
         && dados.nome.size() > 0
@@ -90,14 +80,10 @@ service cloud.firestore {
       let dados = request.resource.data;
 
       return dados.keys().hasAll([
-          'nome',
-          'precoAdicionalCentavos',
-          'ativo'
+          'nome', 'precoAdicionalCentavos', 'ativo'
         ])
         && dados.keys().hasOnly([
-          'nome',
-          'precoAdicionalCentavos',
-          'ativo'
+          'nome', 'precoAdicionalCentavos', 'ativo'
         ])
         && dados.nome is string
         && dados.nome.size() > 0
@@ -106,6 +92,163 @@ service cloud.firestore {
         && dados.precoAdicionalCentavos >= 0
         && dados.precoAdicionalCentavos <= 9999999
         && dados.ativo is bool;
+    }
+
+    function configuracaoMesasValida() {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll(['quantidade', 'mesasEmUso'])
+        && dados.keys().hasOnly(['quantidade', 'mesasEmUso'])
+        && dados.quantidade is int
+        && dados.quantidade >= 1
+        && dados.quantidade <= 100
+        && dados.mesasEmUso is list
+        && dados.mesasEmUso.size() <= dados.quantidade
+        && dados.mesasEmUso.toSet().size() == dados.mesasEmUso.size();
+    }
+
+    function mesaLivreAntes(mesaId) {
+      return !exists(/databases/$(database)/documents/mesas/$(mesaId))
+        || (
+          get(/databases/$(database)/documents/mesas/$(mesaId)).data.status == 'livre'
+          && get(/databases/$(database)/documents/mesas/$(mesaId)).data.get('comandaId', null) == null
+        );
+    }
+
+    function aberturaConfiguracaoValida() {
+      let antes = resource.data.get('mesasEmUso', []);
+      let depois = request.resource.data.mesasEmUso;
+
+      return depois.size() == antes.size() + 1
+        && request.resource.data.quantidade == resource.data.quantidade
+        && aberturaNumeroValida(antes, depois);
+    }
+
+    function aberturaNumeroValida(antes, depois) {
+      let numero = depois[depois.size() - 1];
+      let mesaId = 'mesa-' + string(numero);
+
+      return numero is int
+        && numero >= 1
+        && numero <= resource.data.quantidade
+        && !(numero in antes)
+        && depois == antes.concat([numero])
+        && mesaLivreAntes(mesaId)
+        && getAfter(/databases/$(database)/documents/mesas/$(mesaId)).data.status == 'ocupada';
+    }
+
+    function cancelamentoConfiguracaoValido() {
+      let antes = resource.data.get('mesasEmUso', []);
+      let depois = request.resource.data.mesasEmUso;
+      let removidas = antes.removeAll(depois);
+
+      return request.resource.data.quantidade == resource.data.quantidade
+        && removidas.size() == 1
+        && depois.size() == antes.size() - 1
+        && depois == antes.removeAll(removidas)
+        && cancelamentoNumeroValido(removidas[0]);
+    }
+
+    function cancelamentoNumeroValido(numero) {
+      let mesaId = 'mesa-' + string(numero);
+      let antes = get(/databases/$(database)/documents/mesas/$(mesaId)).data;
+      let depois = getAfter(/databases/$(database)/documents/mesas/$(mesaId)).data;
+
+      return antes.status == 'ocupada'
+        && depois.status == 'livre'
+        && depois.comandaId == null;
+    }
+
+    function aberturaMesaValida(mesaId) {
+      let dados = request.resource.data;
+      let antes = get(/databases/$(database)/documents/configuracoes/mesas).data;
+      let depois = getAfter(/databases/$(database)/documents/configuracoes/mesas).data;
+
+      return dados.keys().hasAll([
+          'numero', 'status', 'comandaId'
+        ])
+        && dados.keys().hasOnly([
+          'numero', 'status', 'comandaId'
+        ])
+        && dados.numero is int
+        && dados.numero >= 1
+        && dados.numero <= depois.quantidade
+        && mesaId == 'mesa-' + string(dados.numero)
+        && dados.status == 'ocupada'
+        && dados.comandaId is string
+        && dados.comandaId.matches('^[a-zA-Z0-9_-]+$')
+        && !(dados.numero in antes.get('mesasEmUso', []))
+        && dados.numero in depois.mesasEmUso
+        && !exists(/databases/$(database)/documents/comandas/$(dados.comandaId))
+        && getAfter(/databases/$(database)/documents/comandas/$(dados.comandaId)).data.mesaId == mesaId
+        && getAfter(/databases/$(database)/documents/comandas/$(dados.comandaId)).data.status == 'aberta';
+    }
+
+    function cancelamentoMesaValido(mesaId) {
+      let dados = request.resource.data;
+      let comandaId = resource.data.comandaId;
+      let configAntes = get(/databases/$(database)/documents/configuracoes/mesas).data;
+      let configDepois = getAfter(/databases/$(database)/documents/configuracoes/mesas).data;
+      let comandaAntes = get(/databases/$(database)/documents/comandas/$(comandaId)).data;
+      let comandaDepois = getAfter(/databases/$(database)/documents/comandas/$(comandaId)).data;
+
+      return resource.data.status == 'ocupada'
+        && dados.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'comandaId'
+        ])
+        && dados.status == 'livre'
+        && dados.comandaId == null
+        && resource.data.numero in configAntes.mesasEmUso
+        && !(resource.data.numero in configDepois.mesasEmUso)
+        && comandaAntes.mesaId == mesaId
+        && comandaAntes.status == 'aberta'
+        && comandaAntes.totalCentavos == 0
+        && comandaDepois.status == 'cancelada';
+    }
+
+    function aberturaComandaValida(comandaId) {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll([
+          'mesaId', 'mesaNumero', 'status',
+          'abertaPor', 'abertaEm', 'totalCentavos'
+        ])
+        && dados.keys().hasOnly([
+          'mesaId', 'mesaNumero', 'status',
+          'abertaPor', 'abertaEm', 'totalCentavos'
+        ])
+        && dados.mesaNumero is int
+        && dados.mesaNumero >= 1
+        && dados.mesaNumero <= 100
+        && dados.mesaId == 'mesa-' + string(dados.mesaNumero)
+        && dados.status == 'aberta'
+        && dados.abertaPor == request.auth.uid
+        && dados.abertaEm == request.time
+        && dados.totalCentavos is int
+        && dados.totalCentavos == 0
+        && mesaLivreAntes(dados.mesaId)
+        && getAfter(/databases/$(database)/documents/mesas/$(dados.mesaId)).data.comandaId == comandaId
+        && getAfter(/databases/$(database)/documents/mesas/$(dados.mesaId)).data.status == 'ocupada';
+    }
+
+    function cancelamentoComandaValido(comandaId) {
+      let dados = request.resource.data;
+      let mesaId = resource.data.mesaId;
+      let mesaAntes = get(/databases/$(database)/documents/mesas/$(mesaId)).data;
+      let mesaDepois = getAfter(/databases/$(database)/documents/mesas/$(mesaId)).data;
+
+      return resource.data.status == 'aberta'
+        && resource.data.totalCentavos == 0
+        && dados.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'canceladaPor', 'canceladaEm'
+        ])
+        && dados.status == 'cancelada'
+        && dados.canceladaPor == request.auth.uid
+        && dados.canceladaEm == request.time
+        && mesaAntes.status == 'ocupada'
+        && mesaAntes.comandaId == comandaId
+        && mesaDepois.status == 'livre'
+        && mesaDepois.comandaId == null;
     }
 
     match /usuarios/{uid} {
@@ -144,23 +287,62 @@ service cloud.firestore {
         }
       }
     }
+
     match /configuracoes/mesas {
-  allow read: if atendimento();
+      allow read: if atendimento();
 
-  allow create, update: if administrador()
-    && request.resource.data.keys().hasAll(['quantidade'])
-    && request.resource.data.keys().hasOnly(['quantidade'])
-    && request.resource.data.quantidade is int
-    && request.resource.data.quantidade >= 1
-    && request.resource.data.quantidade <= 100;
+      allow create: if administrador()
+        && configuracaoMesasValida()
+        && request.resource.data.mesasEmUso == [];
 
-  allow delete: if false;
-}
+      allow update: if atendimento()
+        && configuracaoMesasValida()
+        && (
+          (
+            administrador()
+            && request.resource.data.mesasEmUso == resource.data.get('mesasEmUso', [])
+            && (
+              request.resource.data.quantidade >= resource.data.quantidade
+              || resource.data.get('mesasEmUso', []).size() == 0
+            )
+          )
+          || aberturaConfiguracaoValida()
+          || cancelamentoConfiguracaoValido()
+        );
 
-match /mesas/{mesaId} {
-  allow read: if atendimento();
-  allow create, update, delete: if false;
-}
+      allow delete: if false;
+    }
+
+    match /mesas/{mesaId} {
+      allow read: if atendimento();
+
+      allow create: if atendimento()
+        && aberturaMesaValida(mesaId);
+
+      allow update: if atendimento()
+        && (
+          (
+            mesaLivreAntes(mesaId)
+            && aberturaMesaValida(mesaId)
+          )
+          || cancelamentoMesaValido(mesaId)
+        );
+
+      allow delete: if false;
+    }
+
+    match /comandas/{comandaId} {
+      allow read: if atendimento();
+
+      allow create: if atendimento()
+        && aberturaComandaValida(comandaId);
+
+      allow update: if atendimento()
+        && cancelamentoComandaValido(comandaId);
+
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

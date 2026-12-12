@@ -48,41 +48,30 @@ async function salvarQuantidadeMesas(quantidade) {
   }
 
   return runTransaction(db, async (transaction) => {
-    const configuracao = await transaction.get(configuracaoRef)
+    const configuracao = await transaction.get(
+      configuracaoRef
+    )
 
-    const quantidadeAtual = configuracao.exists()
-      ? configuracao.data().quantidade
-      : 0
+    const dados = configuracao.exists()
+      ? configuracao.data()
+      : {}
 
-    if (quantidade < quantidadeAtual) {
-      const referencias = Array.from(
-        { length: quantidadeAtual - quantidade },
-        (_, indice) =>
-          doc(db, 'mesas', `mesa-${quantidade + indice + 1}`)
+    const quantidadeAtual = dados.quantidade || 0
+    const mesasEmUso = dados.mesasEmUso || []
+
+    if (
+      quantidade < quantidadeAtual &&
+      mesasEmUso.length > 0
+    ) {
+      throw new Error(
+        'Não é possível reduzir a quantidade enquanto houver mesas ocupadas.'
       )
-
-      const snapshots = await Promise.all(
-        referencias.map((referencia) =>
-          transaction.get(referencia)
-        )
-      )
-
-      const possuiMesaEmUso = snapshots.some((snapshot) => {
-        if (!snapshot.exists()) return false
-
-        const mesa = snapshot.data()
-
-        return mesa.status !== 'livre' || Boolean(mesa.comandaId)
-      })
-
-      if (possuiMesaEmUso) {
-        throw new Error(
-          'Não é possível remover mesas que estão em uso.'
-        )
-      }
     }
 
-    transaction.set(configuracaoRef, { quantidade })
+    transaction.set(configuracaoRef, {
+      quantidade,
+      mesasEmUso
+    })
   })
 }
 

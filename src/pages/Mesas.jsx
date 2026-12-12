@@ -7,30 +7,32 @@ import {
   Clock,
   Wallet,
   Save,
-  X
+  X,
+  Plus
 } from 'lucide-react'
 import {
   observarConfiguracaoMesas,
   observarMesas,
   salvarQuantidadeMesas
 } from '../services/mesas'
+import {
+  abrirComanda,
+  cancelarComandaVazia
+} from '../services/comandas'
 import './Mesas.css'
 
 const situacoes = {
   livre: {
     nome: 'Livre',
-    descricao: 'Disponível',
-    icon: CheckCircle2
+    descricao: 'Disponível'
   },
   ocupada: {
     nome: 'Ocupada',
-    descricao: 'Comanda aberta',
-    icon: Clock
+    descricao: 'Comanda aberta'
   },
   aguardando_pagamento: {
     nome: 'Aguardando pagamento',
-    descricao: 'Conta solicitada',
-    icon: Wallet
+    descricao: 'Conta solicitada'
   }
 }
 
@@ -46,9 +48,11 @@ function Mesas() {
     useState(true)
   const [carregandoMesas, setCarregandoMesas] = useState(true)
   const [salvando, setSalvando] = useState(false)
+  const [mesaProcessando, setMesaProcessando] = useState(null)
   const [erro, setErro] = useState('')
   const [erroConfiguracao, setErroConfiguracao] = useState('')
   const [erroMesas, setErroMesas] = useState('')
+  const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
     const cancelarConfiguracao = observarConfiguracaoMesas(
@@ -120,6 +124,7 @@ function Mesas() {
   function abrirConfiguracao() {
     setNovaQuantidade(String(quantidade || 10))
     setErro('')
+    setMensagem('')
     setConfigurando(true)
   }
 
@@ -131,7 +136,7 @@ function Mesas() {
   async function salvarConfiguracao(event) {
     event.preventDefault()
 
-    if (salvando || !administrador) return
+    if (salvando || !administrador || mesaProcessando) return
 
     const valor = Number(novaQuantidade)
 
@@ -146,10 +151,12 @@ function Mesas() {
 
     setSalvando(true)
     setErro('')
+    setMensagem('')
 
     try {
       await salvarQuantidadeMesas(valor)
       fecharConfiguracao()
+      setMensagem('Configuração salva com sucesso.')
     } catch (error) {
       setErro(
         error.code
@@ -158,6 +165,69 @@ function Mesas() {
       )
     } finally {
       setSalvando(false)
+    }
+  }
+
+  async function iniciarAtendimento(mesa) {
+    if (mesaProcessando || salvando) return
+
+    const confirmar = window.confirm(
+      `Deseja abrir uma comanda para a Mesa ${mesa.numero}?`
+    )
+
+    if (!confirmar) return
+
+    setMesaProcessando(mesa.id)
+    setErro('')
+    setMensagem('')
+
+    try {
+      await abrirComanda(mesa.numero)
+
+      setMensagem(
+        `Comanda da Mesa ${mesa.numero} aberta com sucesso.`
+      )
+    } catch (error) {
+      setErro(
+        error.code
+          ? 'Não foi possível abrir a comanda.'
+          : error.message
+      )
+    } finally {
+      setMesaProcessando(null)
+    }
+  }
+
+  async function cancelarAtendimento(mesa) {
+    if (mesaProcessando || salvando) return
+
+    const confirmar = window.confirm(
+      `Deseja cancelar a comanda da Mesa ${mesa.numero}?`
+    )
+
+    if (!confirmar) return
+
+    setMesaProcessando(mesa.id)
+    setErro('')
+    setMensagem('')
+
+    try {
+      await cancelarComandaVazia(
+        mesa.numero,
+        mesa.comandaId
+      )
+
+      setMensagem(
+        `Comanda cancelada. Mesa ${mesa.numero} liberada.`
+      )
+    } catch (error) {
+      setErro(
+        error.code
+          ? 'Não foi possível cancelar a comanda.'
+          : error.message
+      )
+    } finally {
+      setMesaProcessando(null)
     }
   }
 
@@ -176,7 +246,11 @@ function Mesas() {
             disabled={
               salvando ||
               carregando ||
-              Boolean(erroConfiguracao || erroMesas)
+              Boolean(
+                erroConfiguracao ||
+                erroMesas ||
+                mesaProcessando
+              )
             }
           >
             <Settings size={19} />
@@ -222,6 +296,20 @@ function Mesas() {
         </div>
       )}
 
+      {mensagem && (
+        <div className="mesas-sucesso" role="status">
+          <CheckCircle2 size={20} />
+          {mensagem}
+
+          <button
+            onClick={() => setMensagem('')}
+            aria-label="Fechar mensagem"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
       {configurando && administrador && (
         <section className="mesas-form-container">
           <div className="mesas-form-header">
@@ -261,8 +349,8 @@ function Mesas() {
 
             <p>
               As mesas serão numeradas automaticamente.
-              Mesas em uso não poderão ser removidas
-              pela configuração.
+              A quantidade não poderá ser reduzida
+              enquanto houver mesas em uso.
             </p>
 
             <div className="mesas-form-actions">
@@ -278,10 +366,14 @@ function Mesas() {
               <button
                 type="submit"
                 className="mesas-salvar"
-                disabled={salvando}
+                disabled={
+                  salvando || Boolean(mesaProcessando)
+                }
               >
                 <Save size={18} />
-                {salvando ? 'Salvando...' : 'Salvar configuração'}
+                {salvando
+                  ? 'Salvando...'
+                  : 'Salvar configuração'}
               </button>
             </div>
           </form>
@@ -328,6 +420,7 @@ function Mesas() {
           <section className="mesas-grid">
             {mesas.map((mesa) => {
               const situacao = situacoes[mesa.status]
+              const processando = mesaProcessando === mesa.id
 
               return (
                 <article
@@ -350,6 +443,41 @@ function Mesas() {
                   <p>
                     {situacao?.descricao || 'Verifique a mesa'}
                   </p>
+
+                  {mesa.status === 'livre' && (
+                    <button
+                      className="mesa-acao mesa-abrir"
+                      onClick={() => iniciarAtendimento(mesa)}
+                      disabled={
+                        Boolean(mesaProcessando) ||
+                        salvando ||
+                        configurando
+                      }
+                    >
+                      <Plus size={16} />
+                      {processando
+                        ? 'Abrindo...'
+                        : 'Abrir comanda'}
+                    </button>
+                  )}
+
+                  {mesa.status === 'ocupada' && (
+                    <button
+                      className="mesa-acao mesa-cancelar"
+                      onClick={() => cancelarAtendimento(mesa)}
+                      disabled={
+                        Boolean(mesaProcessando) ||
+                        salvando ||
+                        configurando ||
+                        !mesa.comandaId
+                      }
+                    >
+                      <X size={16} />
+                      {processando
+                        ? 'Cancelando...'
+                        : 'Cancelar comanda'}
+                    </button>
+                  )}
                 </article>
               )
             })}
