@@ -24,6 +24,7 @@ import {
 } from '../services/clientes'
 import { consultarCep } from '../services/cep'
 import formatCurrency from '../utils/formatCurrency'
+import PagamentoPedido from './PagamentoPedido'
 import './FinalizacaoPedido.css'
 
 const tiposPedido = [
@@ -94,6 +95,13 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
   const [salvarEndereco, setSalvarEndereco] = useState(false)
   const [apelidoEndereco, setApelidoEndereco] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [valoresPagamento, setValoresPagamento] = useState({
+    pix: '',
+    dinheiro: '',
+    credito: '',
+    debito: '',
+    dinheiroRecebido: ''
+  })
   const [mensagem, setMensagem] = useState('')
   const [erroCadastro, setErroCadastro] = useState('')
 
@@ -1216,6 +1224,18 @@ function FinalizacaoPedido({ carrinho, subtotal, onFechar }) {
                 </button>
               </div>
             )}
+          </section>
+
+          <section className="finalizacao-section">
+            <h3>Formas de pagamento</h3>
+
+            <PagamentoPedido
+              total={total}
+              momentoPagamento={momentoPagamento}
+              disponivel={tipo !== 'entrega' || taxaDisponivel}
+              valores={valoresPagamento}
+              onChange={setValoresPagamento}
+            />
           </section>
 
           <section className="finalizacao-section">

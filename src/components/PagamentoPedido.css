@@ -1,0 +1,251 @@
+.pagamento-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pagamento-pedido-total {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.pagamento-pedido-total span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.pagamento-pedido-total strong {
+  color: var(--color-text);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.pagamento-pedido-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.pagamento-pedido-forma {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 125px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.pagamento-pedido-forma label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pagamento-pedido-forma label svg {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.pagamento-pedido-valor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.pagamento-pedido-valor span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.pagamento-pedido-valor input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-text);
+  font-size: 16px;
+  text-align: right;
+}
+
+.pagamento-pedido-valor:focus-within {
+  border-color: var(--color-primary);
+}
+
+.pagamento-pedido-valor input[aria-invalid="true"] {
+  color: var(--color-error);
+}
+
+.pagamento-pedido-restante {
+  min-height: 38px;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pagamento-pedido-restante:hover {
+  border-color: var(--color-primary);
+}
+
+.pagamento-pedido-restante:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagamento-pedido-dinheiro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.pagamento-pedido-troco {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  background: #052e16;
+  border: 1px solid #166534;
+  border-radius: 8px;
+  color: #86efac;
+}
+
+.pagamento-pedido-troco strong {
+  font-size: 22px;
+}
+
+.pagamento-pedido-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.pagamento-pedido-resumo > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.pagamento-pedido-resumo span {
+  color: var(--color-text-secondary);
+}
+
+.pagamento-pedido-alerta {
+  color: var(--color-warning);
+}
+
+.pagamento-pedido-sucesso {
+  color: var(--color-success);
+}
+
+.pagamento-pedido-status,
+.pagamento-pedido-pendente {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pagamento-pedido-status svg,
+.pagamento-pedido-pendente svg {
+  flex-shrink: 0;
+}
+
+.pagamento-pedido-status.valido {
+  background: #052e16;
+  border: 1px solid #166534;
+  color: #86efac;
+}
+
+.pagamento-pedido-status.pendente,
+.pagamento-pedido-pendente {
+  background: #422006;
+  border: 1px solid #854d0e;
+  color: #fde68a;
+}
+
+.pagamento-pedido-limpar {
+  min-height: 40px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.pagamento-pedido-limpar:hover {
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.pagamento-pedido-campos:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 600px) {
+  .pagamento-pedido-forma {
+    grid-template-columns: minmax(0, 1fr) 100px auto;
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .pagamento-pedido-forma label {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .pagamento-pedido-forma label svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pagamento-pedido-valor {
+    padding: 8px;
+  }
+
+  .pagamento-pedido-restante {
+    padding: 8px;
+    font-size: 10px;
+  }
+
+  .pagamento-pedido-total strong {
+    font-size: 26px;
+  }
+}
