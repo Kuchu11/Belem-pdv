@@ -1,0 +1,50 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function perfilUsuario() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function administrador() {
+      return autenticado()
+        && perfilUsuario().ativo == true
+        && perfilUsuario().perfil == 'administrador';
+    }
+
+    function atendimento() {
+      return autenticado()
+        && perfilUsuario().ativo == true
+        && perfilUsuario().perfil in ['administrador', 'atendente'];
+    }
+
+    function categoriaValida() {
+      return request.resource.data.keys().hasAll(['nome', 'ativo'])
+        && request.resource.data.keys().hasOnly(['nome', 'ativo'])
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 80
+        && request.resource.data.ativo is bool;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if autenticado() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /categorias/{id} {
+      allow read: if atendimento();
+      allow create, update: if administrador() && categoriaValida();
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

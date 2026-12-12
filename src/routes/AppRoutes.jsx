@@ -12,6 +12,7 @@ import { signOut } from 'firebase/auth'
 import Pdv from '../pages/Pdv'
 import Login from '../pages/Login'
 import Mesas from '../pages/Mesas'
+import Categorias from '../pages/Categorias'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -42,9 +43,18 @@ function AreaInicial({ title, description, icon, administrador }) {
 
       <div className="session-actions">
         {administrador && (
-          <Link className="login-button" to="/pdv">
-            Acessar PDV
-          </Link>
+          <>
+            <Link className="login-button" to="/pdv">
+              Acessar PDV
+            </Link>
+
+            <Link
+              className="login-button"
+              to="/administracao/categorias"
+            >
+              Gerenciar categorias
+            </Link>
+          </>
         )}
 
         <button className="login-button" onClick={sair}>
@@ -154,6 +164,17 @@ function AppRoutes() {
               icon={LayoutDashboard}
               administrador
             />
+          ) : (
+            <Navigate to={destino} replace />
+          )
+        }
+      />
+
+      <Route
+        path="/administracao/categorias"
+        element={
+          administrador ? (
+            <Categorias />
           ) : (
             <Navigate to={destino} replace />
           )
