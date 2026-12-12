@@ -11,6 +11,7 @@ import { signOut } from 'firebase/auth'
 
 import Pdv from '../pages/Pdv'
 import Login from '../pages/Login'
+import Mesas from '../pages/Mesas'
 import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
@@ -106,6 +107,8 @@ function AppRoutes() {
         }
       >
         <Route path="/pdv" element={<Pdv />} />
+
+        <Route path="/mesas" element={<Mesas />} />
 
         <Route
           path="/pedidos"

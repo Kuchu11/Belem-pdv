@@ -1,17 +1,23 @@
+import { useRef } from 'react'
 import {
   Flame,
   LayoutGrid,
+  Armchair,
   ClipboardList,
   Users,
   Settings,
   UserRound,
-  Printer
+  Printer,
+  ChevronDown,
+  LayoutDashboard,
+  LogOut
 } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import './Header.css'
 
 const navigation = [
   { path: '/pdv', label: 'PDV', icon: LayoutGrid },
+  { path: '/mesas', label: 'Mesas', icon: Armchair },
   { path: '/pedidos', label: 'Pedidos', icon: ClipboardList },
   { path: '/clientes', label: 'Clientes', icon: Users },
   {
@@ -22,7 +28,27 @@ const navigation = [
   }
 ]
 
-function Header() {
+const perfis = {
+  administrador: 'Administrador',
+  atendente: 'Atendente',
+  entregador: 'Entregador'
+}
+
+function Header({ usuario, onLogout }) {
+  const menuRef = useRef(null)
+  const primeiroNome = usuario.nome.split(' ')[0]
+
+  function fecharMenu() {
+    if (menuRef.current) {
+      menuRef.current.open = false
+    }
+  }
+
+  function sair() {
+    fecharMenu()
+    onLogout()
+  }
+
   return (
     <header className="system-header">
       <div className="header-brand">
@@ -47,14 +73,51 @@ function Header() {
       </nav>
 
       <div className="header-status">
-        <div className="header-user">
-          <UserRound size={16} />
-          <span>Atendente</span>
-        </div>
+        <details className="header-user-menu" ref={menuRef}>
+          <summary className="header-user" aria-label="Menu da conta">
+            <UserRound size={18} />
+
+            <div className="header-user-info">
+              <strong>{primeiroNome}</strong>
+              <span>{perfis[usuario.perfil]}</span>
+            </div>
+
+            <ChevronDown size={14} />
+          </summary>
+
+          <div className="header-menu-panel">
+            <div className="header-menu-profile">
+              <strong>{usuario.nome}</strong>
+              <span>{perfis[usuario.perfil]}</span>
+            </div>
+
+            {usuario.perfil === 'administrador' && (
+              <Link
+                to="/administracao"
+                className="header-menu-item"
+                onClick={fecharMenu}
+              >
+                <LayoutDashboard size={18} />
+                Painel administrativo
+              </Link>
+            )}
+
+            <button
+              type="button"
+              className="header-menu-item header-menu-logout"
+              onClick={sair}
+            >
+              <LogOut size={18} />
+              Sair da conta
+            </button>
+          </div>
+        </details>
 
         <div className="header-printer">
           <Printer size={16} />
-          <span className="desktop-label">Impressora não configurada</span>
+          <span className="desktop-label">
+            Impressora não configurada
+          </span>
           <span className="mobile-label">BT —</span>
         </div>
       </div>

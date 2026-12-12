@@ -177,3 +177,147 @@
     display: inline;
   }
 }
+.header-user-menu {
+  position: relative;
+}
+
+.header-user-menu .header-user {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--color-border);
+}
+
+.header-user::-webkit-details-marker {
+  display: none;
+}
+
+.header-user:hover {
+  background: var(--color-surface-dark);
+}
+
+.header-user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.header-user-info strong {
+  font-size: 12px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-user-info span {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+
+.header-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 250px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #00000050;
+  z-index: 110;
+}
+
+.header-menu-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.header-menu-profile strong {
+  font-size: 14px;
+}
+
+.header-menu-profile span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.header-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.header-menu-item:hover {
+  background: var(--color-background);
+}
+
+.header-menu-logout {
+  color: var(--color-error);
+}
+
+@media (max-width: 1250px) {
+  .system-header {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "brand status"
+      "navigation navigation";
+    gap: 10px;
+  }
+
+  .header-navigation {
+    width: 100%;
+  }
+
+  .header-link {
+    flex: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .header-navigation {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .header-user-info {
+    display: none;
+  }
+
+  .header-user-menu .header-user {
+    padding: 8px;
+    min-width: 44px;
+  }
+
+  .header-user-menu .header-user > svg:last-child {
+    display: none;
+  }
+
+  .header-link {
+    font-size: 10px;
+    padding: 8px 2px;
+  }
+
+  .header-status {
+    gap: 5px;
+  }
+
+  .header-brand-text span {
+    max-width: 155px;
+  }
+}
