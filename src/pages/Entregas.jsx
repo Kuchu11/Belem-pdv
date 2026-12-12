@@ -4,9 +4,9 @@ import {
   LogOut,
   UserRound,
   ShieldCheck,
-  Mail,
-  Package
+  Mail
 } from 'lucide-react'
+import MinhasEntregas from '../components/MinhasEntregas'
 import './Entregas.css'
 
 function Entregas({ usuario, onLogout }) {
@@ -72,23 +72,10 @@ function Entregas({ usuario, onLogout }) {
               </p>
             </section>
 
-            <section className="entregas-secao">
-              <div className="entregas-secao-heading">
-                <Bike size={22} />
-                <h3>Minhas entregas</h3>
-              </div>
-
-              <div className="entregas-vazio">
-                <Package size={48} />
-
-                <h3>Área de entregas</h3>
-
-                <p>
-                  A vinculação dos pedidos será
-                  disponibilizada na próxima etapa.
-                </p>
-              </div>
-            </section>
+            <MinhasEntregas
+              key={usuario.uid}
+              entregadorId={usuario.uid}
+            />
           </>
         )}
 
@@ -127,6 +114,7 @@ function Entregas({ usuario, onLogout }) {
 
                 <div>
                   <span>E-mail</span>
+
                   <strong>
                     {usuario.email || 'Não informado'}
                   </strong>

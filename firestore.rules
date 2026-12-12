@@ -28,6 +28,19 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/usuarios/$(uid)).data.ativo == true;
     }
 
+    function entregadorAutenticado() {
+      return autenticado()
+        && perfilUsuario().ativo == true
+        && perfilUsuario().perfil == 'entregador';
+    }
+
+    function leituraEntregaValida() {
+      return entregadorAutenticado()
+        && resource.data.entregadorId == request.auth.uid
+        && resource.data.tipo == 'entrega'
+        && resource.data.status in ['pronto', 'em_entrega'];
+    }
+
     function categoriaValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'ativo'])
@@ -705,6 +718,7 @@ service cloud.firestore {
 
     match /pedidos/{pedidoId} {
       allow read: if atendimento();
+      allow read: if leituraEntregaValida();
       allow create: if atendimento() && pedidoValido(pedidoId);
       allow update: if atendimento() && alteracaoSituacaoPedidoValida();
       allow update: if atendimento() && recebimentoPedidoValido();
