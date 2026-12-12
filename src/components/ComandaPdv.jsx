@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
   ClipboardList,
-  Wallet
+  Wallet,
+  CheckCircle2
 } from 'lucide-react'
 import { observarComanda } from '../services/comandas'
 import formatCurrency from '../utils/formatCurrency'
 import ConsumoComanda from './ConsumoComanda'
+import PagamentoComanda from './PagamentoComanda'
 
 function ComandaPdv({ comandaId, children }) {
   const [comanda, setComanda] = useState(null)
@@ -37,9 +39,103 @@ function ComandaPdv({ comandaId, children }) {
     )
   }
 
+  if (erro || !comanda) {
+    return (
+      <div className="pdv-comanda-estado">
+        <ClipboardList size={48} />
+
+        <h2>Comanda indisponível</h2>
+
+        <p>
+          {erro || 'Comanda não encontrada.'}
+        </p>
+
+        <Link className="pdv-primary" to="/mesas">
+          <ArrowLeft size={20} />
+          Voltar às mesas
+        </Link>
+      </div>
+    )
+  }
+
+  if (comanda.status === 'paga') {
+    return (
+      <main className="pdv-conferencia">
+        <section className="pagamento-sucesso">
+          <div className="pagamento-sucesso-icon">
+            <CheckCircle2 size={48} />
+          </div>
+
+          <h1>Pagamento registrado!</h1>
+
+          <p>
+            O atendimento da Mesa {String(
+              comanda.mesaNumero
+            ).padStart(2, '0')} foi encerrado.
+          </p>
+
+          <span>Valor total recebido</span>
+
+          <strong>
+            {formatCurrency(comanda.totalCentavos)}
+          </strong>
+
+          <div className="pagamento-sucesso-formas">
+            {[
+              {
+                nome: 'Pix',
+                valor: comanda.pagamento?.pixCentavos
+              },
+              {
+                nome: 'Dinheiro',
+                valor: comanda.pagamento?.dinheiroCentavos
+              },
+              {
+                nome: 'Cartão de crédito',
+                valor: comanda.pagamento?.creditoCentavos
+              },
+              {
+                nome: 'Cartão de débito',
+                valor: comanda.pagamento?.debitoCentavos
+              }
+            ].filter((forma) => forma.valor > 0)
+              .map((forma) => (
+                <div key={forma.nome}>
+                  <span>{forma.nome}</span>
+
+                  <strong>
+                    {formatCurrency(forma.valor)}
+                  </strong>
+                </div>
+              ))}
+
+            {(comanda.pagamento?.trocoCentavos || 0) > 0 && (
+              <div>
+                <span>Troco</span>
+
+                <strong>
+                  {formatCurrency(
+                    comanda.pagamento.trocoCentavos
+                  )}
+                </strong>
+              </div>
+            )}
+          </div>
+
+          <p>A comanda foi finalizada e a mesa liberada.</p>
+
+          <Link className="pdv-primary" to="/mesas">
+            <ArrowLeft size={20} />
+            Voltar às mesas
+          </Link>
+        </section>
+
+        <ConsumoComanda comandaId={comanda.id} />
+      </main>
+    )
+  }
+
   if (
-    erro ||
-    !comanda ||
     !['aberta', 'aguardando_pagamento'].includes(
       comanda.status
     )
@@ -50,9 +146,7 @@ function ComandaPdv({ comandaId, children }) {
 
         <h2>Comanda indisponível</h2>
 
-        <p>
-          {erro || 'Esta comanda não está mais aberta.'}
-        </p>
+        <p>Esta comanda não está mais aberta.</p>
 
         <Link className="pdv-primary" to="/mesas">
           <ArrowLeft size={20} />
@@ -97,13 +191,18 @@ function ComandaPdv({ comandaId, children }) {
 
         <ConsumoComanda comandaId={comanda.id} />
 
+        <PagamentoComanda
+          key={comanda.id}
+          comanda={comanda}
+        />
+
         <div className="pdv-conta-aviso">
-          O atendimento está temporariamente encerrado.
-          Para adicionar novos produtos, reabra a comanda
-          pela tela de mesas.
+          Confirme o pagamento somente após receber
+          os valores do cliente. Para adicionar novos
+          produtos, reabra o atendimento pela tela de mesas.
         </div>
 
-        <Link className="pdv-primary" to="/mesas">
+        <Link className="pdv-limpar" to="/mesas">
           <ArrowLeft size={20} />
           Voltar às mesas
         </Link>

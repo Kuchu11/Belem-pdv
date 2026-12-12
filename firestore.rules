@@ -137,7 +137,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/mesas/$(mesaId)).data.status == 'ocupada';
     }
 
-    function cancelamentoConfiguracaoValido() {
+    function liberacaoConfiguracaoValida() {
       let antes = resource.data.get('mesasEmUso', []);
       let depois = request.resource.data.mesasEmUso;
       let removidas = antes.removeAll(depois);
@@ -146,15 +146,15 @@ service cloud.firestore {
         && removidas.size() == 1
         && depois.size() == antes.size() - 1
         && depois == antes.removeAll(removidas)
-        && cancelamentoNumeroValido(removidas[0]);
+        && liberacaoNumeroValida(removidas[0]);
     }
 
-    function cancelamentoNumeroValido(numero) {
+    function liberacaoNumeroValida(numero) {
       let mesaId = 'mesa-' + string(numero);
       let antes = get(/databases/$(database)/documents/mesas/$(mesaId)).data;
       let depois = getAfter(/databases/$(database)/documents/mesas/$(mesaId)).data;
 
-      return antes.status == 'ocupada'
+      return antes.status in ['ocupada', 'aguardando_pagamento']
         && depois.status == 'livre'
         && depois.comandaId == null;
     }
@@ -184,7 +184,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/comandas/$(dados.comandaId)).data.status == 'aberta';
     }
 
-    function cancelamentoMesaValido(mesaId) {
+    function liberacaoMesaValida(mesaId) {
       let dados = request.resource.data;
       let comandaId = resource.data.comandaId;
       let configAntes = get(/databases/$(database)/documents/configuracoes/mesas).data;
@@ -192,8 +192,7 @@ service cloud.firestore {
       let comandaAntes = get(/databases/$(database)/documents/comandas/$(comandaId)).data;
       let comandaDepois = getAfter(/databases/$(database)/documents/comandas/$(comandaId)).data;
 
-      return resource.data.status == 'ocupada'
-        && dados.diff(resource.data).affectedKeys().hasOnly([
+      return dados.diff(resource.data).affectedKeys().hasOnly([
           'status', 'comandaId'
         ])
         && dados.status == 'livre'
@@ -201,10 +200,20 @@ service cloud.firestore {
         && resource.data.numero in configAntes.mesasEmUso
         && !(resource.data.numero in configDepois.mesasEmUso)
         && comandaAntes.mesaId == mesaId
-        && comandaAntes.status == 'aberta'
-        && comandaAntes.totalCentavos == 0
-        && comandaAntes.get('totalItens', 0) == 0
-        && comandaDepois.status == 'cancelada';
+        && (
+          (
+            resource.data.status == 'ocupada'
+            && comandaAntes.status == 'aberta'
+            && comandaAntes.totalCentavos == 0
+            && comandaAntes.get('totalItens', 0) == 0
+            && comandaDepois.status == 'cancelada'
+          )
+          || (
+            resource.data.status == 'aguardando_pagamento'
+            && comandaAntes.status == 'aguardando_pagamento'
+            && comandaDepois.status == 'paga'
+          )
+        );
     }
 
     function aberturaComandaValida(comandaId) {
@@ -381,6 +390,70 @@ service cloud.firestore {
         && depois.status == statusMesaCorrespondente(comandaDepois.status);
     }
 
+    function valorMonetarioValido(valor) {
+      return valor is int
+        && valor >= 0
+        && valor <= 1000000000000;
+    }
+
+    function pagamentoValido(pagamento, total) {
+      return pagamento is map
+        && pagamento.keys().hasAll([
+          'pixCentavos',
+          'dinheiroCentavos',
+          'creditoCentavos',
+          'debitoCentavos',
+          'dinheiroRecebidoCentavos',
+          'trocoCentavos'
+        ])
+        && pagamento.keys().hasOnly([
+          'pixCentavos',
+          'dinheiroCentavos',
+          'creditoCentavos',
+          'debitoCentavos',
+          'dinheiroRecebidoCentavos',
+          'trocoCentavos'
+        ])
+        && valorMonetarioValido(pagamento.pixCentavos)
+        && valorMonetarioValido(pagamento.dinheiroCentavos)
+        && valorMonetarioValido(pagamento.creditoCentavos)
+        && valorMonetarioValido(pagamento.debitoCentavos)
+        && valorMonetarioValido(pagamento.dinheiroRecebidoCentavos)
+        && valorMonetarioValido(pagamento.trocoCentavos)
+        && pagamento.pixCentavos
+          + pagamento.dinheiroCentavos
+          + pagamento.creditoCentavos
+          + pagamento.debitoCentavos == total
+        && pagamento.dinheiroRecebidoCentavos >= pagamento.dinheiroCentavos
+        && pagamento.trocoCentavos ==
+          pagamento.dinheiroRecebidoCentavos - pagamento.dinheiroCentavos
+        && (
+          pagamento.dinheiroCentavos > 0
+          || pagamento.dinheiroRecebidoCentavos == 0
+        );
+    }
+
+    function pagamentoComandaValido(comandaId) {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let mesaAntes = get(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
+      let mesaDepois = getAfter(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
+
+      return antes.status == 'aguardando_pagamento'
+        && antes.get('totalItens', 0) > 0
+        && depois.status == 'paga'
+        && depois.diff(antes).affectedKeys().hasOnly([
+          'status', 'pagamento', 'pagaPor', 'pagaEm'
+        ])
+        && depois.pagaPor == request.auth.uid
+        && depois.pagaEm == request.time
+        && pagamentoValido(depois.pagamento, antes.totalCentavos)
+        && mesaAntes.status == 'aguardando_pagamento'
+        && mesaAntes.comandaId == comandaId
+        && mesaDepois.status == 'livre'
+        && mesaDepois.comandaId == null;
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -437,7 +510,7 @@ service cloud.firestore {
             )
           )
           || aberturaConfiguracaoValida()
-          || cancelamentoConfiguracaoValido()
+          || liberacaoConfiguracaoValida()
         );
 
       allow delete: if false;
@@ -455,9 +528,9 @@ service cloud.firestore {
         && aberturaMesaValida(mesaId);
 
       allow update: if atendimento()
-        && resource.data.status == 'ocupada'
+        && resource.data.status in ['ocupada', 'aguardando_pagamento']
         && request.resource.data.status == 'livre'
-        && cancelamentoMesaValido(mesaId);
+        && liberacaoMesaValida(mesaId);
 
       allow update: if atendimento()
         && resource.data.status in ['ocupada', 'aguardando_pagamento']
@@ -486,6 +559,11 @@ service cloud.firestore {
         && request.resource.data.status in ['aberta', 'aguardando_pagamento']
         && resource.data.status != request.resource.data.status
         && alteracaoSituacaoComandaValida(comandaId);
+
+      allow update: if atendimento()
+        && resource.data.status == 'aguardando_pagamento'
+        && request.resource.data.status == 'paga'
+        && pagamentoComandaValido(comandaId);
 
       allow delete: if false;
 
