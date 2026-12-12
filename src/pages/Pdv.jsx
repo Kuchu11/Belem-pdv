@@ -21,6 +21,7 @@ import formatCurrency from '../utils/formatCurrency'
 import ModalProduto from '../components/ModalProduto'
 import ComandaPdv from '../components/ComandaPdv'
 import ConsumoComanda from '../components/ConsumoComanda'
+import FinalizacaoPedido from '../components/FinalizacaoPedido'
 import './Pdv.css'
 
 function PdvCatalogo({ comanda = null }) {
@@ -35,6 +36,8 @@ function PdvCatalogo({ comanda = null }) {
     useState(null)
   const [carrinho, setCarrinho] = useState([])
   const [carrinhoAberto, setCarrinhoAberto] = useState(false)
+  const [finalizacaoAberta, setFinalizacaoAberta] =
+    useState(false)
   const [carregandoProdutos, setCarregandoProdutos] =
     useState(true)
   const [carregandoCategorias, setCarregandoCategorias] =
@@ -268,6 +271,20 @@ function PdvCatalogo({ comanda = null }) {
     ) {
       event.preventDefault()
     }
+  }
+
+  function abrirFinalizacao() {
+    if (
+      modoComanda ||
+      carrinho.length === 0 ||
+      carregando ||
+      erroProdutos ||
+      erroCategorias ||
+      registrandoRef.current
+    ) return
+
+    setErroCarrinho('')
+    setFinalizacaoAberta(true)
   }
 
   async function lancarItens() {
@@ -690,9 +707,10 @@ function PdvCatalogo({ comanda = null }) {
 
           <button
             className="pdv-primary"
-            onClick={lancarItens}
+            onClick={
+              modoComanda ? lancarItens : abrirFinalizacao
+            }
             disabled={
-              !modoComanda ||
               carrinho.length === 0 ||
               registrando ||
               carregando ||
@@ -762,6 +780,14 @@ function PdvCatalogo({ comanda = null }) {
           produto={produtoSelecionado}
           onFechar={() => setProdutoSelecionado(null)}
           onAdicionar={adicionarProduto}
+        />
+      )}
+
+      {finalizacaoAberta && !modoComanda && (
+        <FinalizacaoPedido
+          carrinho={carrinho}
+          subtotal={subtotal}
+          onFechar={() => setFinalizacaoAberta(false)}
         />
       )}
     </main>

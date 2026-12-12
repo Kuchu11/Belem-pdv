@@ -1,0 +1,174 @@
+.finalizacao-modal {
+  width: min(650px, calc(100% - 24px));
+}
+
+.finalizacao-modal button:disabled {
+  opacity: 0.45;
+}
+
+.finalizacao-body {
+  gap: 24px;
+}
+
+.finalizacao-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.finalizacao-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.finalizacao-tipos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.finalizacao-tipo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 96px;
+  padding: 14px 8px;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.finalizacao-tipo.selecionado {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.finalizacao-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.finalizacao-campo input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px;
+  background: var(--color-background);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.finalizacao-campo input:focus {
+  border-color: var(--color-primary);
+}
+
+.finalizacao-endereco {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 12px;
+}
+
+.finalizacao-pagamento-opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.finalizacao-pagamento-info {
+  padding: 16px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.finalizacao-resumo {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.finalizacao-item {
+  padding: 12px 0;
+}
+
+.finalizacao-item + .finalizacao-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.finalizacao-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.finalizacao-item-header strong:first-child {
+  overflow-wrap: anywhere;
+}
+
+.finalizacao-item-header strong:last-child {
+  white-space: nowrap;
+}
+
+.finalizacao-item p {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.finalizacao-item p.pdv-item-observacao {
+  color: var(--color-warning);
+}
+
+.finalizacao-taxa {
+  color: var(--color-warning);
+}
+
+.finalizacao-aviso {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .finalizacao-tipos {
+    gap: 8px;
+  }
+
+  .finalizacao-tipo {
+    min-height: 85px;
+    font-size: 12px;
+  }
+
+  .finalizacao-endereco {
+    grid-template-columns: minmax(0, 1fr) 85px;
+    gap: 8px;
+  }
+
+  .finalizacao-item-header {
+    font-size: 12px;
+  }
+}
