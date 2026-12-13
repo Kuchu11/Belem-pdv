@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Armchair,
+  History,
   Settings,
   CheckCircle2,
   Clock,
@@ -20,6 +21,7 @@ import {
   cancelarComandaVazia
 } from '../services/comandas'
 import ResumoComandaMesa from '../components/ResumoComandaMesa'
+import HistoricoComandas from '../components/HistoricoComandas'
 import './Mesas.css'
 
 const situacoes = {
@@ -41,6 +43,7 @@ function Mesas() {
   const { usuario } = useOutletContext()
   const administrador = usuario.perfil === 'administrador'
 
+  const [historicoAberto, setHistoricoAberto] = useState(false)
   const [quantidade, setQuantidade] = useState(0)
   const [novaQuantidade, setNovaQuantidade] = useState('')
   const [registros, setRegistros] = useState([])
@@ -232,6 +235,14 @@ function Mesas() {
     }
   }
 
+  if (historicoAberto) {
+    return (
+      <HistoricoComandas
+        onVoltar={() => setHistoricoAberto(false)}
+      />
+    )
+  }
+
   return (
     <main className="mesas-page">
       <header className="mesas-header">
@@ -240,24 +251,40 @@ function Mesas() {
           <p>Gerenciamento do salão</p>
         </div>
 
-        {administrador && (
+        <div className="mesas-header-acoes">
           <button
+            type="button"
             className="mesas-configurar"
-            onClick={abrirConfiguracao}
+            onClick={() => setHistoricoAberto(true)}
             disabled={
               salvando ||
-              carregando ||
-              Boolean(
-                erroConfiguracao ||
-                erroMesas ||
-                mesaProcessando
-              )
+              configurando ||
+              Boolean(mesaProcessando)
             }
           >
-            <Settings size={19} />
-            Configurar mesas
+            <History size={19} />
+            Histórico de comandas
           </button>
-        )}
+
+          {administrador && (
+            <button
+              className="mesas-configurar"
+              onClick={abrirConfiguracao}
+              disabled={
+                salvando ||
+                carregando ||
+                Boolean(
+                  erroConfiguracao ||
+                  erroMesas ||
+                  mesaProcessando
+                )
+              }
+            >
+              <Settings size={19} />
+              Configurar mesas
+            </button>
+          )}
+        </div>
       </header>
 
       <section className="mesas-resumo">
