@@ -412,10 +412,13 @@ service cloud.firestore {
         && dados.pagoEm == request.time
       ) || (
         dados.momentoPagamento == 'recebimento'
-        && dados.tipo in ['retirada', 'entrega']
+        && dados.tipo in ['local', 'retirada', 'entrega']
         && dados.statusPagamento == 'pendente'
         && dados.pagamento == null
-        && previsaoPagamentoValida(dados.previsaoPagamento, dados.totalCentavos)
+        && (
+          dados.previsaoPagamento == null
+          || previsaoPagamentoValida(dados.previsaoPagamento, dados.totalCentavos)
+        )
         && dados.pagoPor == null
         && dados.pagoEm == null
       );
@@ -511,7 +514,7 @@ service cloud.firestore {
         && antes.momentoPagamento == 'recebimento'
         && antes.pagamento == null && antes.pagoPor == null && antes.pagoEm == null
         && (
-          (antes.tipo == 'retirada' && antes.status == 'pronto')
+          (antes.tipo in ['local', 'retirada'] && antes.status == 'pronto')
           || (antes.tipo == 'entrega' && antes.status == 'em_entrega')
         )
         && depois.diff(antes).affectedKeys().hasOnly(['statusPagamento', 'pagamento', 'pagoPor', 'pagoEm'])

@@ -105,10 +105,15 @@ function PagamentoPedido({
       recebido >= dinheiro
     )
 
+  const semPrevisao =
+    !antecipado &&
+    valoresValidos &&
+    totalDistribuido === 0
+
   const pagamentoValido =
     disponivel &&
     valoresValidos &&
-    restante === 0 &&
+    (semPrevisao || restante === 0) &&
     excedente === 0 &&
     dinheiroValido
 
@@ -162,8 +167,12 @@ function PagamentoPedido({
     mensagem = 'Informe valores monetários válidos.'
   } else if (excedente > 0) {
     mensagem = 'O valor informado ultrapassa o total.'
+  } else if (semPrevisao) {
+    mensagem = 'Pagamento a definir. Você pode confirmar o pedido.'
   } else if (restante > 0) {
-    mensagem = 'Distribua o valor restante.'
+    mensagem = antecipado
+      ? 'Distribua o valor restante.'
+      : 'Complete a previsão ou deixe todos os valores em branco.'
   } else if (!dinheiroValido) {
     mensagem = antecipado
       ? 'Confira o valor recebido em dinheiro.'
@@ -187,7 +196,7 @@ function PagamentoPedido({
 
           <span>
             O pagamento será realizado no recebimento.
-            Os valores informados são apenas uma previsão.
+            A forma de pagamento é opcional e poderá ser definida posteriormente.
           </span>
         </div>
       )}
@@ -298,7 +307,7 @@ function PagamentoPedido({
 
         <div className="pagamento-pedido-resumo">
           <div>
-            <span>Valor distribuído</span>
+            <span>{antecipado ? 'Valor distribuído' : 'Valor previsto'}</span>
 
             <strong>
               {valoresValidos
@@ -309,22 +318,26 @@ function PagamentoPedido({
 
           <div>
             <span>
-              {excedente > 0
-                ? 'Valor excedente'
-                : 'Valor restante'}
+              {semPrevisao
+                ? 'Forma de pagamento'
+                : excedente > 0
+                  ? 'Valor excedente'
+                  : 'Valor restante'}
             </span>
 
             <strong className={
-              restante > 0 || excedente > 0
+              (!semPrevisao && restante > 0) || excedente > 0
                 ? 'pagamento-pedido-alerta'
                 : 'pagamento-pedido-sucesso'
             }>
               {valoresValidos
-                ? formatCurrency(
-                    excedente > 0
-                      ? excedente
-                      : restante
-                  )
+                ? semPrevisao
+                  ? 'A definir'
+                  : formatCurrency(
+                      excedente > 0
+                        ? excedente
+                        : restante
+                    )
                 : '—'}
             </strong>
           </div>

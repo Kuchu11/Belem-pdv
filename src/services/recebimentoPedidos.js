@@ -18,7 +18,7 @@ function podeReceberPagamento(pedido) {
     pedido.momentoPagamento === 'recebimento' &&
     (
       (
-        pedido.tipo === 'retirada' &&
+        ['local', 'retirada'].includes(pedido.tipo) &&
         pedido.status === 'pronto'
       ) ||
       (

@@ -494,9 +494,6 @@ const [erroPedido, setErroPedido] = useState('')
     setApelidoEndereco('')
     setErroCadastro('')
 
-    if (novoTipo === 'local') {
-      setMomentoPagamento('antecipado')
-    }
   }
 
   async function buscarCep() {
@@ -1317,12 +1314,7 @@ function fecharFinalizacao() {
               Pagamento
             </h3>
 
-            {tipo === 'local' ? (
-              <div className="finalizacao-pagamento-info">
-                Pagamento no balcão
-              </div>
-            ) : (
-              <div className="finalizacao-pagamento-opcoes">
+            <div className="finalizacao-pagamento-opcoes">
                 <button
                   className={`pdv-opcao ${
                     momentoPagamento === 'antecipado'
@@ -1354,14 +1346,19 @@ function fecharFinalizacao() {
                 >
                   {tipo === 'entrega'
                     ? 'Pagamento na entrega'
-                    : 'Pagamento na retirada'}
+                    : tipo === 'retirada'
+                      ? 'Pagamento na retirada'
+                      : 'Pagamento no recebimento'}
                 </button>
               </div>
-            )}
           </section>
 
           <section className="finalizacao-section">
-            <h3>Formas de pagamento</h3>
+            <h3>
+              {momentoPagamento === 'antecipado'
+                ? 'Formas de pagamento'
+                : 'Previsão de pagamento (opcional)'}
+            </h3>
 
             <PagamentoPedido
               total={total}
@@ -1424,9 +1421,7 @@ function fecharFinalizacao() {
             </div>
           </section>
 
-          <button className="pdv-primary" disabled>
-  Confirmar pedido
-</button>
+          
         </fieldset>
       </div>
 

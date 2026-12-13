@@ -64,9 +64,15 @@ function montarPagamento(valores, total, momento) {
     0
   )
 
+  if (momento === 'recebimento' && soma === 0) {
+    return null
+  }
+
   if (soma !== total) {
     throw new Error(
-      'Os valores das formas de pagamento devem corresponder ao total do pedido.'
+      momento === 'recebimento'
+        ? 'Informe a previsão completa do pagamento ou deixe os valores em branco.'
+        : 'Os valores das formas de pagamento devem corresponder ao total do pedido.'
     )
   }
 
@@ -352,15 +358,6 @@ async function registrarPedido(pedidoId, dados) {
     )
   ) {
     throw new Error('Momento do pagamento inválido.')
-  }
-
-  if (
-    dados.tipo === 'local' &&
-    dados.momentoPagamento !== 'antecipado'
-  ) {
-    throw new Error(
-      'Pedidos de balcão precisam ter pagamento confirmado.'
-    )
   }
 
   const pedidoRef = doc(db, 'pedidos', pedidoId)
