@@ -40,6 +40,7 @@
   font-size: 13px;
   color: var(--color-text-secondary);
 }
+
 .system-layout {
   display: flex;
   flex-direction: column;
@@ -56,4 +57,68 @@
 .system-content .app {
   flex: 1;
   min-height: 0;
+}
+
+.tema-flutuante {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px var(--color-shadow);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.tema-flutuante:hover {
+  background: var(--color-surface-dark);
+  border-color: var(--color-primary);
+}
+
+:root[data-theme='dark'] .tema-flutuante svg {
+  color: #facc15;
+}
+
+:root[data-theme='light'] .tema-flutuante svg {
+  color: #52525b;
+}
+
+#root:has(.system-header) > .tema-flutuante {
+  display: none;
+}
+
+.header-menu-tema {
+  color: var(--color-text);
+}
+
+.header-menu-tema:hover {
+  background: var(--color-surface-dark);
+}
+
+.header-menu-tema svg {
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 700px) {
+  .tema-flutuante {
+    right: 16px;
+    bottom: 24px;
+    width: 44px;
+    height: 44px;
+  }
+
+  #root:has(.entregas-navegacao) > .tema-flutuante {
+    bottom: 96px;
+  }
+}
+#root:has(.entregas-layout) > .tema-flutuante {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }

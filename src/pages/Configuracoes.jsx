@@ -9,7 +9,11 @@ import {
   RefreshCw,
   Wallet,
   ChevronRight,
-  Trash2
+  Trash2,
+  Palette,
+  Sun,
+  Moon,
+  CheckCircle2
 } from 'lucide-react'
 import {
   bluetoothDisponivel,
@@ -21,10 +25,12 @@ import {
   consultarEstadoImpressora,
   imprimirTeste
 } from '../services/impressora'
+import useTema from '../hooks/useTema'
 import './Configuracoes.css'
 
 function Configuracoes() {
   const processandoRef = useRef(false)
+  const { tema, definirTema } = useTema()
 
   const [salva, setSalva] = useState(obterImpressoraSalva)
   const [dispositivos, setDispositivos] = useState([])
@@ -189,6 +195,94 @@ function Configuracoes() {
 
         <p>Preferências e equipamentos do PDV.</p>
       </header>
+
+      <section className="configuracoes-painel">
+        <h2>
+          <Palette size={24} />
+          Aparência
+        </h2>
+
+        <p className="configuracoes-nota">
+          Escolha o tema de sua preferência para utilizar
+          o PDV Belém.
+        </p>
+
+        <div
+          className="configuracoes-temas"
+          role="group"
+          aria-label="Tema do aplicativo"
+        >
+          {[
+            {
+              id: 'light',
+              nome: 'Modo claro',
+              descricao: 'Interface clara e iluminada',
+              icon: Sun
+            },
+            {
+              id: 'dark',
+              nome: 'Modo escuro',
+              descricao: 'Interface escura e confortável',
+              icon: Moon
+            }
+          ].map(({ id, nome, descricao, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`configuracoes-tema ${
+                tema === id ? 'selecionado' : ''
+              }`}
+              onClick={() => definirTema(id)}
+              aria-pressed={tema === id}
+            >
+              <div
+                className={`configuracoes-tema-preview ${id}`}
+                aria-hidden="true"
+              >
+                <div className="tema-preview-header">
+                  <span className="tema-preview-logo" />
+                  <span className="tema-preview-titulo" />
+                </div>
+
+                <div className="tema-preview-conteudo">
+                  <div className="tema-preview-card">
+                    <span />
+                    <span />
+                  </div>
+
+                  <div className="tema-preview-card">
+                    <span />
+                    <span />
+                  </div>
+                </div>
+
+                <div className="tema-preview-botao" />
+              </div>
+
+              <div className="configuracoes-tema-info">
+                <Icon size={22} />
+
+                <div>
+                  <strong>{nome}</strong>
+                  <span>{descricao}</span>
+                </div>
+
+                {tema === id && (
+                  <CheckCircle2
+                    size={20}
+                    className="configuracoes-tema-check"
+                  />
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <p className="configuracoes-nota">
+          Sua preferência será salva automaticamente
+          neste dispositivo.
+        </p>
+      </section>
 
       <section className="configuracoes-painel">
         <h2>

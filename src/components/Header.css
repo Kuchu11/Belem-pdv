@@ -321,3 +321,18 @@
     max-width: 155px;
   }
 }
+:root[data-theme='light'] .header-menu-panel {
+  box-shadow: 0 8px 24px var(--color-shadow);
+}
+
+:root[data-theme='light'] .header-user:hover {
+  background: var(--color-surface-dark);
+}
+
+:root[data-theme='light'] .header-menu-item:hover {
+  background: var(--color-background);
+}
+
+:root[data-theme='light'] .header-menu-tema svg {
+  color: #a16207;
+}
