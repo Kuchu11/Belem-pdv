@@ -88,3 +88,183 @@
   border-color: #86efac;
   color: #166534;
 }
+
+.clientes-total {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.clientes-resumo-geral {
+  padding: 20px;
+}
+
+.clientes-pesquisa {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.clientes-pesquisa .clientes-campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.clientes-pesquisa button {
+  flex-shrink: 0;
+}
+
+.clientes-listagem {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clientes-registro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background);
+}
+
+.clientes-registro-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--color-surface-dark);
+  color: var(--color-text-secondary);
+}
+
+.clientes-registro-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clientes-registro-info h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.clientes-registro-info p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.clientes-registro button {
+  flex-shrink: 0;
+}
+
+.clientes-lista-vazia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 36px 16px;
+  color: var(--color-text-secondary);
+}
+
+.clientes-lista-vazia h3 {
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.clientes-lista-vazia p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.clientes-listagem-rodape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.clientes-listagem-rodape p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .clientes-pesquisa {
+    flex-wrap: wrap;
+  }
+
+  .clientes-pesquisa .clientes-campo {
+    flex-basis: 100%;
+  }
+
+  .clientes-pesquisa .clientes-primario {
+    flex: 1;
+  }
+
+  .clientes-registro {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .clientes-registro > button {
+    width: 100%;
+  }
+
+  .clientes-resumo-geral {
+    padding: 14px;
+  }
+}
+
+.clientes-registro-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clientes-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #16a34a;
+  border-radius: 8px;
+  background: rgba(22, 163, 74, .08);
+  color: #4ade80;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .2s;
+}
+
+.clientes-whatsapp:hover:not(:disabled) {
+  background: rgba(22, 163, 74, .18);
+}
+
+:root[data-theme='light'] .clientes-whatsapp {
+  color: #15803d;
+}
+
+@media (max-width: 600px) {
+  .clientes-registro > .clientes-registro-acoes {
+    width: 100%;
+  }
+
+  .clientes-registro-acoes > button {
+    flex: 1;
+  }
+}

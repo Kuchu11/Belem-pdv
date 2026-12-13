@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Search,
+  Users,
+  FolderOpen,
+  ArrowLeft,
+  ChevronDown,
+  RefreshCw,
+  MessageCircle,
   UserRound,
   MapPin,
   Plus,
@@ -9,6 +15,8 @@ import {
   X
 } from 'lucide-react'
 import {
+  consultarClientes,
+  contarClientes,
   normalizarTelefone,
   buscarCliente,
   cadastrarCliente,
@@ -105,13 +113,27 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
             <p>Telefone: {telefone}</p>
           </div>
 
-          <button
-            className="clientes-secundario"
-            onClick={onVoltar}
-            disabled={salvando}
-          >
-            Nova busca
-          </button>
+          <div className="clientes-registro-acoes">
+            {cliente && (
+              <button
+                type="button"
+                className="clientes-whatsapp"
+                onClick={() => abrirWhatsApp(telefone)}
+                disabled={salvando}
+              >
+                <MessageCircle size={18} />
+                WhatsApp
+              </button>
+            )}
+
+            <button
+              className="clientes-secundario"
+              onClick={onVoltar}
+              disabled={salvando}
+            >
+              Voltar aos clientes
+            </button>
+          </div>
         </div>
 
         <form
@@ -592,19 +614,419 @@ function EnderecosCliente({ telefone }) {
   )
 }
 
+function abrirWhatsApp(telefone) {
+  try {
+    const numero = normalizarTelefone(telefone)
+
+    window.open(
+      `https://wa.me/55${numero}`,
+      '_blank',
+      'noopener,noreferrer'
+    )
+  } catch {
+    window.alert('O telefone deste cliente é inválido.')
+  }
+}
+
+function ListaClientes({ onSelecionar, onNovo }) {
+  const carregandoRef = useRef(false)
+
+  const [clientes, setClientes] = useState([])
+  const [pesquisa, setPesquisa] = useState('')
+  const [termo, setTermo] = useState('')
+  const [total, setTotal] = useState(null)
+  const [cursor, setCursor] = useState(null)
+  const [possuiMais, setPossuiMais] = useState(false)
+  const [carregando, setCarregando] = useState(true)
+  const [carregandoMais, setCarregandoMais] = useState(false)
+  const [erro, setErro] = useState('')
+  const [versao, setVersao] = useState(0)
+
+  useEffect(() => {
+    let ativo = true
+
+    consultarClientes(termo)
+      .then((resultado) => {
+        if (!ativo) return
+
+        setClientes(resultado.clientes)
+        setCursor(resultado.cursor)
+        setPossuiMais(resultado.possuiMais)
+        setErro('')
+      })
+      .catch(() => {
+        if (!ativo) return
+
+        setClientes([])
+        setCursor(null)
+        setPossuiMais(false)
+        setErro('Não foi possível carregar os clientes.')
+      })
+      .finally(() => {
+        if (ativo) {
+          setCarregando(false)
+        }
+      })
+
+    return () => {
+      ativo = false
+    }
+  }, [termo, versao])
+
+  useEffect(() => {
+    let ativo = true
+
+    contarClientes()
+      .then((quantidade) => {
+        if (ativo) {
+          setTotal(quantidade)
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          setTotal(null)
+        }
+      })
+
+    return () => {
+      ativo = false
+    }
+  }, [versao])
+
+  function atualizar(novoTermo) {
+    if (carregando || carregandoRef.current) return
+
+    setCarregando(true)
+    setErro('')
+    setTermo(novoTermo)
+    setVersao((anterior) => anterior + 1)
+  }
+
+  function pesquisar(event) {
+    event.preventDefault()
+    atualizar(pesquisa.trim())
+  }
+
+  function limparPesquisa() {
+    setPesquisa('')
+    atualizar('')
+  }
+
+  async function carregarMais() {
+    if (
+      carregando ||
+      carregandoRef.current ||
+      !possuiMais ||
+      !cursor
+    ) {
+      return
+    }
+
+    carregandoRef.current = true
+
+    setCarregandoMais(true)
+    setErro('')
+
+    try {
+      const resultado = await consultarClientes(
+        termo,
+        cursor
+      )
+
+      setClientes((anteriores) => {
+        const unicos = new Map(
+          anteriores.map((cliente) => [
+            cliente.id,
+            cliente
+          ])
+        )
+
+        for (const cliente of resultado.clientes) {
+          unicos.set(cliente.id, cliente)
+        }
+
+        return [...unicos.values()]
+      })
+
+      setCursor(resultado.cursor)
+      setPossuiMais(resultado.possuiMais)
+    } catch {
+      setErro('Não foi possível carregar mais clientes.')
+    } finally {
+      carregandoRef.current = false
+      setCarregandoMais(false)
+    }
+  }
+
+  function formatarTelefone(valor) {
+    const numero = String(valor ?? '')
+      .replace(/\D/g, '')
+
+    if (numero.length === 11) {
+      return `(${numero.slice(0, 2)}) ${numero.slice(2, 7)}-${numero.slice(7)}`
+    }
+
+    if (numero.length === 10) {
+      return `(${numero.slice(0, 2)}) ${numero.slice(2, 6)}-${numero.slice(6)}`
+    }
+
+    return numero
+  }
+
+  const ocupado = carregando || carregandoMais
+
+  return (
+    <>
+      <section className="clientes-painel clientes-resumo-geral">
+        <div className="clientes-painel-heading">
+          <Users size={26} />
+
+          <div>
+            <p>Total de clientes cadastrados</p>
+
+            <strong className="clientes-total">
+              {total === null ? '—' : total}
+            </strong>
+          </div>
+
+          <button
+            type="button"
+            className="clientes-secundario"
+            onClick={() => atualizar(termo)}
+            disabled={ocupado}
+            title="Atualizar clientes"
+            aria-label="Atualizar clientes"
+          >
+            <RefreshCw size={18} />
+          </button>
+        </div>
+      </section>
+
+      <section className="clientes-painel">
+        <div className="clientes-painel-heading">
+          <Users size={23} />
+
+          <div>
+            <h2>Clientes cadastrados</h2>
+            <p>Consulte os cadastros e históricos</p>
+          </div>
+
+          <button
+            className="clientes-primario"
+            onClick={onNovo}
+            disabled={ocupado}
+          >
+            <Plus size={18} />
+            Novo cliente
+          </button>
+        </div>
+
+        <form
+          className="clientes-pesquisa"
+          onSubmit={pesquisar}
+        >
+          <label className="clientes-campo">
+            <input
+              type="search"
+              aria-label="Pesquisar por nome ou telefone"
+              value={pesquisa}
+              onChange={(event) =>
+                setPesquisa(event.target.value)
+              }
+              placeholder="Pesquisar por nome ou telefone..."
+              maxLength={120}
+              disabled={ocupado}
+            />
+          </label>
+
+          <button
+            className="clientes-primario"
+            disabled={ocupado}
+          >
+            <Search size={18} />
+            Buscar
+          </button>
+
+          {(pesquisa || termo) && (
+            <button
+              type="button"
+              className="clientes-secundario"
+              onClick={limparPesquisa}
+              disabled={ocupado}
+              aria-label="Limpar pesquisa"
+              title="Limpar pesquisa"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </form>
+
+        {erro && (
+          <p className="clientes-erro" role="alert">
+            {erro}
+          </p>
+        )}
+
+        {carregando ? (
+          <p className="clientes-vazio">
+            {termo
+              ? 'Pesquisando clientes...'
+              : 'Carregando clientes...'}
+          </p>
+        ) : (
+          <>
+            {termo && (
+              <p className="clientes-vazio">
+                Resultados para: {termo}
+              </p>
+            )}
+
+            {!erro && clientes.length === 0 && (
+              <div className="clientes-lista-vazia">
+                <Users size={36} />
+
+                <h3>
+                  {termo
+                    ? 'Nenhum cliente encontrado'
+                    : 'Nenhum cliente cadastrado'}
+                </h3>
+
+                <p>
+                  {termo
+                    ? 'Confira o nome ou telefone informado.'
+                    : 'Cadastre o primeiro cliente do restaurante.'}
+                </p>
+              </div>
+            )}
+
+            <div className="clientes-listagem">
+              {clientes.map((cliente) => (
+                <article
+                  className="clientes-registro"
+                  key={cliente.id}
+                >
+                  <div className="clientes-registro-icon">
+                    <UserRound size={23} />
+                  </div>
+
+                  <div className="clientes-registro-info">
+                    <h3>{cliente.nome}</h3>
+
+                    <p>
+                      {formatarTelefone(
+                        cliente.telefone || cliente.id
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="clientes-registro-acoes">
+                    <button
+                      type="button"
+                      className="clientes-whatsapp"
+                      onClick={() =>
+                        abrirWhatsApp(cliente.telefone || cliente.id)
+                      }
+                      disabled={ocupado}
+                      title="Abrir conversa no WhatsApp"
+                    >
+                      <MessageCircle size={18} />
+                      WhatsApp
+                    </button>
+
+                    <button
+                      className="clientes-secundario"
+                      onClick={() =>
+                        onSelecionar(cliente)
+                      }
+                      disabled={ocupado}
+                    >
+                      <FolderOpen size={18} />
+                      Ver cadastro
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {clientes.length > 0 && (
+              <div className="clientes-listagem-rodape">
+                <p>
+                  {clientes.length} cliente(s) exibido(s)
+
+                  {!termo && total !== null
+                    ? ` de ${total}`
+                    : ''}
+                </p>
+
+                {possuiMais && (
+                  <button
+                    className="clientes-secundario"
+                    onClick={carregarMais}
+                    disabled={ocupado}
+                  >
+                    <ChevronDown size={18} />
+
+                    {carregandoMais
+                      ? 'Carregando...'
+                      : 'Carregar mais'}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
 function Clientes() {
+  const buscandoRef = useRef(false)
+
   const [telefone, setTelefone] = useState('')
   const [resultado, setResultado] = useState(null)
+  const [novoAberto, setNovoAberto] = useState(false)
   const [buscando, setBuscando] = useState(false)
   const [erro, setErro] = useState('')
+
+  function selecionarCliente(cliente) {
+    setResultado({
+      telefone: cliente.telefone || cliente.id,
+      cliente
+    })
+
+    setErro('')
+    setNovoAberto(false)
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    })
+  }
+
+  function abrirNovoCliente() {
+    setTelefone('')
+    setErro('')
+    setNovoAberto(true)
+  }
+
+  function voltar() {
+    if (buscandoRef.current) return
+
+    setResultado(null)
+    setNovoAberto(false)
+    setTelefone('')
+    setErro('')
+  }
 
   async function pesquisar(event) {
     event.preventDefault()
 
-    if (buscando) return
+    if (buscandoRef.current) return
+
+    buscandoRef.current = true
 
     setErro('')
-    setResultado(null)
     setBuscando(true)
 
     try {
@@ -615,6 +1037,8 @@ function Clientes() {
         telefone: numero,
         cliente
       })
+
+      setNovoAberto(false)
     } catch (error) {
       setErro(
         error.code
@@ -622,6 +1046,7 @@ function Clientes() {
           : error.message
       )
     } finally {
+      buscandoRef.current = false
       setBuscando(false)
     }
   }
@@ -636,8 +1061,36 @@ function Clientes() {
         </p>
       </header>
 
-      {!resultado ? (
+      {resultado ? (
+        <CadastroCliente
+          key={resultado.telefone}
+          telefone={resultado.telefone}
+          encontrado={resultado.cliente}
+          onVoltar={voltar}
+        />
+      ) : novoAberto ? (
         <section className="clientes-painel">
+          <div className="clientes-painel-heading">
+            <UserRound size={23} />
+
+            <div>
+              <h2>Novo cliente</h2>
+
+              <p>
+                Informe o telefone para verificar se o cliente já possui cadastro.
+              </p>
+            </div>
+
+            <button
+              className="clientes-secundario"
+              onClick={voltar}
+              disabled={buscando}
+            >
+              <ArrowLeft size={18} />
+              Voltar
+            </button>
+          </div>
+
           <form
             className="clientes-form"
             onSubmit={pesquisar}
@@ -658,35 +1111,28 @@ function Clientes() {
               />
             </label>
 
-            <button
-              className="clientes-primario"
-              disabled={buscando}
-            >
-              <Search size={20} />
-
-              {buscando ? 'Buscando...' : 'Buscar cliente'}
-            </button>
-
             {erro && (
               <p className="clientes-erro" role="alert">
                 {erro}
               </p>
             )}
-          </form>
 
-          <p className="clientes-vazio">
-            Pesquise pelo telefone para consultar ou cadastrar um cliente.
-          </p>
+            <button
+              className="clientes-primario"
+              disabled={buscando}
+            >
+              <Search size={18} />
+
+              {buscando
+                ? 'Consultando...'
+                : 'Continuar'}
+            </button>
+          </form>
         </section>
       ) : (
-        <CadastroCliente
-          key={resultado.telefone}
-          telefone={resultado.telefone}
-          encontrado={resultado.cliente}
-          onVoltar={() => {
-            setResultado(null)
-            setTelefone('')
-          }}
+        <ListaClientes
+          onSelecionar={selecionarCliente}
+          onNovo={abrirNovoCliente}
         />
       )}
     </main>

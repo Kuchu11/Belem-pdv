@@ -792,8 +792,7 @@ service cloud.firestore {
     }
 
     match /clientes/{telefone} {
-      allow get: if atendimento();
-      allow list: if false;
+      allow get, list: if atendimento();
 
       allow create: if atendimento() && clienteValido(telefone)
         && request.resource.data.criadoEm == request.time;

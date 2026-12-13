@@ -6,7 +6,13 @@ import {
   onSnapshot,
   runTransaction,
   serverTimestamp,
-  updateDoc
+  updateDoc,
+  getDocsFromServer,
+  getCountFromServer,
+  query,
+  orderBy,
+  limit,
+  startAfter
 } from 'firebase/firestore'
 import { db } from './firebase'
 
@@ -145,7 +151,117 @@ function observarEnderecos(telefone, onSuccess, onError) {
   }, onError)
 }
 
+const tamanhoPaginaClientes = 25
+
+function normalizarPesquisa(valor) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+async function contarClientes() {
+  const snapshot = await getCountFromServer(
+    collection(db, 'clientes')
+  )
+
+  return snapshot.data().count
+}
+
+async function consultarClientes(
+  pesquisa = '',
+  cursor = null
+) {
+  const texto = normalizarPesquisa(pesquisa)
+  const somenteTelefone = /^[\d\s()+.-]+$/.test(texto)
+  let digitos = texto.replace(/\D/g, '')
+
+  if (
+    somenteTelefone &&
+    [12, 13].includes(digitos.length) &&
+    digitos.startsWith('55')
+  ) {
+    digitos = digitos.slice(2)
+  }
+
+  const encontrados = []
+  let cursorConsulta = cursor
+  let terminou = false
+
+  const tamanhoLote = texto ? 100 : tamanhoPaginaClientes + 1
+
+  while (
+    encontrados.length <= tamanhoPaginaClientes &&
+    !terminou
+  ) {
+    const filtros = [
+      orderBy('nome', 'asc')
+    ]
+
+    if (cursorConsulta) {
+      filtros.push(startAfter(cursorConsulta))
+    }
+
+    filtros.push(limit(tamanhoLote))
+
+    const snapshot = await getDocsFromServer(
+      query(
+        collection(db, 'clientes'),
+        ...filtros
+      )
+    )
+
+    if (snapshot.empty) {
+      break
+    }
+
+    for (const documento of snapshot.docs) {
+      const cliente = documento.data()
+
+      const corresponde =
+        !texto ||
+        normalizarPesquisa(cliente.nome).includes(texto) ||
+        (
+          somenteTelefone &&
+          digitos.length > 0 &&
+          String(cliente.telefone ?? documento.id)
+            .replace(/\D/g, '')
+            .includes(digitos)
+        )
+
+      if (corresponde) {
+        encontrados.push(documento)
+      }
+
+      if (encontrados.length > tamanhoPaginaClientes) {
+        break
+      }
+    }
+
+    cursorConsulta = snapshot.docs.at(-1)
+
+    terminou = snapshot.size < tamanhoLote
+  }
+
+  const documentos = encontrados.slice(
+    0,
+    tamanhoPaginaClientes
+  )
+
+  return {
+    clientes: documentos.map((documento) => ({
+      ...documento.data(),
+      id: documento.id
+    })),
+    cursor: documentos.at(-1) ?? null,
+    possuiMais: encontrados.length > tamanhoPaginaClientes
+  }
+}
+
 export {
+  consultarClientes,
+  contarClientes,
   normalizarTelefone,
   buscarCliente,
   cadastrarCliente,
