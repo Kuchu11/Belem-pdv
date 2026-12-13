@@ -30,6 +30,7 @@ import {
   identificarRegioes
 } from '../services/taxasEntrega'
 import { consultarCep } from '../services/cep'
+import { obterLocalizacao } from '../services/localizacao'
 import HistoricoCliente from '../components/HistoricoCliente'
 import './Clientes.css'
 
@@ -40,7 +41,8 @@ const camposEndereco = [
   { id: 'numero', nome: 'Número', exemplo: '123 ou S/N', limite: 20, obrigatorio: true },
   { id: 'bairro', nome: 'Bairro', limite: 100, obrigatorio: true },
   { id: 'complemento', nome: 'Complemento', limite: 120 },
-  { id: 'referencia', nome: 'Ponto de referência', limite: 150 }
+  { id: 'referencia', nome: 'Ponto de referência', limite: 150 },
+  { id: 'localizacao', nome: 'Localização compartilhada (opcional)', exemplo: 'Cole o link do Google Maps', limite: 2048 }
 ]
 
 const enderecoVazio = {
@@ -51,6 +53,7 @@ const enderecoVazio = {
   bairro: '',
   complemento: '',
   referencia: '',
+  localizacao: '',
   regiaoId: ''
 }
 
@@ -280,7 +283,7 @@ function EnderecosCliente({ telefone }) {
       ...anterior,
       [campo]: valor,
       ...(['bairro', 'cep', 'rua'].includes(campo)
-        ? { regiaoId: '' }
+        ? { regiaoId: '', localizacao: '' }
         : {})
     }))
   }
@@ -300,7 +303,8 @@ function EnderecosCliente({ telefone }) {
         cep: endereco.cep,
         rua: endereco.rua || '',
         bairro: endereco.bairro || '',
-        regiaoId: ''
+        regiaoId: '',
+        localizacao: ''
       }))
 
       const localidade = [
@@ -584,6 +588,19 @@ function EnderecosCliente({ telefone }) {
                   {endereco.referencia && (
                     <p>
                       Referência: {endereco.referencia}
+                    </p>
+                  )}
+
+                  {obterLocalizacao(endereco.localizacao) && (
+                    <p>
+                      <a
+                        href={obterLocalizacao(endereco.localizacao)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: 'var(--color-success)' }}
+                      >
+                        Abrir localização compartilhada
+                      </a>
                     </p>
                   )}
 

@@ -31,6 +31,7 @@ import {
   cadastrarEndereco
 } from '../services/clientes'
 import { consultarCep } from '../services/cep'
+import { normalizarLocalizacao } from '../services/localizacao'
 import formatCurrency from '../utils/formatCurrency'
 import PagamentoPedido from './PagamentoPedido'
 import './FinalizacaoPedido.css'
@@ -62,7 +63,8 @@ const enderecoInicial = {
   numero: '',
   bairro: '',
   complemento: '',
-  referencia: ''
+  referencia: '',
+  localizacao: ''
 }
 
 const clienteInicial = {
@@ -285,7 +287,10 @@ const [erroPedido, setErroPedido] = useState('')
 
     setCliente((anterior) => ({
       ...anterior,
-      [campo]: valor
+      [campo]: valor,
+      ...(['rua', 'numero', 'bairro', 'cep', 'complemento'].includes(campo)
+        ? { localizacao: '' }
+        : {})
     }))
   }
 
@@ -448,6 +453,7 @@ const [erroPedido, setErroPedido] = useState('')
           bairro: cliente.bairro,
           complemento: cliente.complemento,
           referencia: cliente.referencia,
+          localizacao: cliente.localizacao,
           regiaoId: regiaoSelecionada.id
         }
       )
@@ -485,7 +491,8 @@ const [erroPedido, setErroPedido] = useState('')
       numero: endereco.numero || '',
       bairro: endereco.bairro || '',
       complemento: endereco.complemento || '',
-      referencia: endereco.referencia || ''
+      referencia: endereco.referencia || '',
+      localizacao: endereco.localizacao || ''
     }))
   }
 
@@ -535,7 +542,8 @@ const [erroPedido, setErroPedido] = useState('')
         ...anterior,
         cep: endereco.cep,
         rua: endereco.rua || '',
-        bairro: endereco.bairro || ''
+        bairro: endereco.bairro || '',
+        localizacao: ''
       }))
 
       setEnderecoId('')
@@ -605,6 +613,10 @@ const [erroPedido, setErroPedido] = useState('')
   try {
     if (identificado || tipo === 'entrega') {
       telefone = normalizarTelefone(cliente.telefone)
+    }
+
+    if (tipo === 'entrega') {
+      normalizarLocalizacao(cliente.localizacao)
     }
 
     montarPagamento(
@@ -1176,6 +1188,29 @@ function fecharFinalizacao() {
                     }
                   />
                 </label>
+
+                <label className="finalizacao-campo">
+                  Localização compartilhada (opcional)
+
+                  <input
+                    type="text"
+                    inputMode="url"
+                    placeholder="Cole o link do Google Maps"
+                    maxLength={2048}
+                    value={cliente.localizacao}
+                    onChange={(event) =>
+                      alterarCliente(
+                        'localizacao',
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <p className="finalizacao-aviso">
+                  Informe a localização somente quando o cliente
+                  compartilhar um link do Google Maps.
+                </p>
 
                 </section>
 

@@ -15,6 +15,7 @@ import {
   startAfter
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { normalizarLocalizacao } from './localizacao'
 
 function normalizarTelefone(valor) {
   let telefone = String(valor ?? '').replace(/\D/g, '')
@@ -112,6 +113,7 @@ function validarEndereco(endereco) {
 
   dados.cep = String(endereco.cep ?? '').replace(/\D/g, '')
   dados.regiaoId = String(endereco.regiaoId ?? '')
+  dados.localizacao = normalizarLocalizacao(endereco.localizacao)
 
   if (dados.cep && !/^\d{8}$/.test(dados.cep)) {
     throw new Error('O CEP deve possuir oito dígitos.')

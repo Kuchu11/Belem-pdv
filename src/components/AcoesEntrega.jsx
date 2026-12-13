@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   Navigation,
+  MapPin,
   Phone,
   MessageCircle,
   Bike,
@@ -11,6 +12,7 @@ import {
 import PagamentoPedido from './PagamentoPedido'
 import { atualizarEntrega } from '../services/operacoesEntregas'
 import { montarPagamentoRecebido } from '../services/recebimentoPedidos'
+import { obterLocalizacao } from '../services/localizacao'
 import './AcoesEntrega.css'
 
 function converterCampo(valor) {
@@ -48,9 +50,13 @@ function AcoesEntrega({ pedido }) {
     pedido.clienteTelefone || ''
   ).replace(/\D/g, '')
 
-  const telefoneValido = /^\d{10,11}$/.test(telefone)
+  const telefoneValido = /^[1-9]\d{9,10}$/.test(telefone)
 
   const endereco = pedido.endereco
+
+  const localizacao = obterLocalizacao(
+    endereco?.localizacao
+  )
 
   const destino = [
     endereco?.rua,
@@ -123,6 +129,18 @@ function AcoesEntrega({ pedido }) {
 
   return (
     <div className="acoes-entrega">
+      {localizacao && (
+        <a
+          className="acoes-entrega-maps"
+          href={localizacao}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <MapPin size={21} />
+          Abrir localização do cliente
+        </a>
+      )}
+
       {endereco?.rua && (
         <a
           className="acoes-entrega-maps"
@@ -131,7 +149,10 @@ function AcoesEntrega({ pedido }) {
           rel="noopener noreferrer"
         >
           <Navigation size={21} />
-          Abrir no Google Maps
+
+          {localizacao
+            ? 'Navegar pelo endereço'
+            : 'Abrir no Google Maps'}
         </a>
       )}
 

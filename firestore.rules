@@ -332,10 +332,21 @@ service cloud.firestore {
       return valor is string && valor.size() <= limite;
     }
 
+    function localizacaoValida(valor) {
+      return valor is string
+        && valor.size() <= 2048
+        && (
+          valor == ''
+          || valor.matches('^https://maps[.]app[.]goo[.]gl/[a-zA-Z0-9_-]+([?][a-zA-Z0-9_=&%-]*)?$')
+          || valor.matches('^https://(www[.])?google[.]com([.]br)?/maps(/[^\\s]*)?$')
+        );
+    }
+
     function enderecoClienteValido() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm'])
-        && dados.keys().hasOnly(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm'])
+        && dados.keys().hasOnly(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm', 'localizacao'])
+        && localizacaoValida(dados.get('localizacao', ''))
         && textoEnderecoValido(dados.apelido, 40) && dados.apelido.size() > 0
         && textoEnderecoValido(dados.rua, 150) && dados.rua.size() > 0
         && textoEnderecoValido(dados.numero, 20) && dados.numero.size() > 0
@@ -352,7 +363,8 @@ service cloud.firestore {
     function enderecoPedidoValido(endereco) {
       return endereco is map
         && endereco.keys().hasAll(['cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'])
-        && endereco.keys().hasOnly(['cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia'])
+        && endereco.keys().hasOnly(['cep', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'localizacao'])
+        && localizacaoValida(endereco.get('localizacao', ''))
         && endereco.cep is string
         && (endereco.cep == '' || endereco.cep.matches('^[0-9]{8}$'))
         && textoEnderecoValido(endereco.rua, 150) && endereco.rua.size() > 0

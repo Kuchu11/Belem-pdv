@@ -14,6 +14,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 
 const auth = getAuth(app)
+auth.languageCode = 'pt-BR'
+
 const db = getFirestore(app)
 
 export { app, auth, db, firebaseConfig }

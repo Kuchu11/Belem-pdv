@@ -6,6 +6,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { normalizarLocalizacao } from './localizacao'
 
 const formasPagamento = [
   ['pix', 'pixCentavos'],
@@ -470,6 +471,9 @@ async function registrarPedido(pedidoId, dados) {
         referencia: textoValido(
           cliente.referencia,
           150
+        ),
+        localizacao: normalizarLocalizacao(
+          cliente.localizacao
         )
       }
 
