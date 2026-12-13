@@ -820,14 +820,48 @@ service cloud.firestore {
       }
     }
 
+    function funcionarioValido() {
+      let dados = request.resource.data;
+
+      return dados.keys().hasAll(['nome', 'email', 'perfil', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'email', 'perfil', 'ativo'])
+        && dados.nome is string
+        && dados.nome.size() > 0
+        && dados.nome.size() <= 120
+        && dados.email is string
+        && dados.email.size() > 0
+        && dados.email.size() <= 254
+        && dados.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && dados.perfil in ['administrador', 'atendente', 'entregador']
+        && dados.ativo is bool;
+    }
+
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
+
+      allow get, list: if administrador();
 
       allow get, list: if atendimento()
         && resource.data.perfil == 'entregador'
         && resource.data.ativo == true;
 
-      allow create, update, delete: if false;
+      allow create: if administrador()
+        && uid != request.auth.uid
+        && funcionarioValido()
+        && request.resource.data.ativo == true;
+
+      allow update: if administrador()
+        && funcionarioValido()
+        && request.resource.data.email == resource.data.email
+        && (
+          uid != request.auth.uid
+          || (
+            request.resource.data.perfil == resource.data.perfil
+            && request.resource.data.ativo == true
+          )
+        );
+
+      allow delete: if false;
     }
 
     match /categorias/{id} {
