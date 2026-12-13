@@ -13,14 +13,16 @@ import {
   Save,
   X,
   Eye,
-  EyeOff
+  EyeOff,
+  Trash2
 } from 'lucide-react'
 import {
   observarFuncionarios,
   cadastrarFuncionario,
   editarFuncionario,
   alterarStatusFuncionario,
-  redefinirSenhaFuncionario
+  redefinirSenhaFuncionario,
+  excluirFuncionario
 } from '../services/funcionarios'
 import './Categorias.css'
 import './Produtos.css'
@@ -285,6 +287,39 @@ function Funcionarios({ usuario }) {
         novoStatus
           ? 'Funcionário reativado com sucesso.'
           : 'Acesso do funcionário desativado.'
+      )
+    })
+  }
+
+  async function excluir(funcionario) {
+    if (funcionario.id === usuario.uid) return
+
+    if (funcionario.ativo !== false) {
+      setErro('Desative o funcionário antes de excluir.')
+      return
+    }
+
+    const confirmar = window.confirm(
+      `Deseja excluir definitivamente o cadastro de ${funcionario.nome} do PDV?
+
+O acesso será removido e os históricos serão preservados.
+
+A conta de autenticação continuará registrada no Firebase.
+
+Esta ação não poderá ser desfeita pelo PDV.`
+    )
+
+    if (!confirmar) return
+
+    await executar(async () => {
+      await excluirFuncionario(funcionario.id)
+
+      if (editando === funcionario.id) {
+        limparFormulario()
+      }
+
+      setMensagem(
+        'Cadastro do funcionário excluído com sucesso.'
       )
     })
   }
@@ -718,6 +753,30 @@ function Funcionarios({ usuario }) {
                     aria-label="Editar funcionário"
                   >
                     <Pencil size={19} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="categorias-icon-button"
+                    onClick={() => excluir(funcionario)}
+                    disabled={
+                      salvando ||
+                      propriaConta ||
+                      funcionario.ativo !== false
+                    }
+                    style={{
+                      color: 'var(--color-error, #dc2626)'
+                    }}
+                    title={
+                      propriaConta
+                        ? 'Você não pode excluir sua conta'
+                        : funcionario.ativo
+                          ? 'Desative antes de excluir'
+                          : 'Excluir funcionário'
+                    }
+                    aria-label="Excluir funcionário"
+                  >
+                    <Trash2 size={19} />
                   </button>
 
                   <button

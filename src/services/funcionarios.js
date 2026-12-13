@@ -11,7 +11,10 @@ import {
   onSnapshot,
   runTransaction,
   getDocFromServer,
-  updateDoc
+  updateDoc,
+  getDocsFromServer,
+  query,
+  where
 } from 'firebase/firestore'
 import { auth, db, firebaseConfig } from './firebase'
 
@@ -245,7 +248,70 @@ async function redefinirSenhaFuncionario(id) {
   await sendPasswordResetEmail(auth, email)
 }
 
+async function excluirFuncionario(id) {
+  const administrador = await verificarAdministrador()
+
+  if (id === administrador.uid) {
+    throw new Error(
+      'Você não pode excluir sua própria conta.'
+    )
+  }
+
+  const referencia = doc(funcionariosRef, id)
+  const funcionario = await getDocFromServer(referencia)
+
+  if (!funcionario.exists()) {
+    throw new Error('Funcionário não encontrado.')
+  }
+
+  if (funcionario.data().ativo !== false) {
+    throw new Error(
+      'Desative o funcionário antes de excluir.'
+    )
+  }
+
+  const pedidos = await getDocsFromServer(
+    query(
+      collection(db, 'pedidos'),
+      where('entregadorId', '==', id)
+    )
+  )
+
+  const possuiPendencias = pedidos.docs.some(
+    (documento) => {
+      const pedido = documento.data()
+
+      return !['concluido', 'cancelado'].includes(
+        pedido.status
+      )
+    }
+  )
+
+  if (possuiPendencias) {
+    throw new Error(
+      'Este funcionário possui entregas pendentes. Resolva as entregas antes de excluir.'
+    )
+  }
+
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(referencia)
+
+    if (!snapshot.exists()) {
+      throw new Error('Funcionário não encontrado.')
+    }
+
+    if (snapshot.data().ativo !== false) {
+      throw new Error(
+        'O funcionário precisa estar desativado.'
+      )
+    }
+
+    transaction.delete(referencia)
+  })
+}
+
 export {
+  excluirFuncionario,
   observarFuncionarios,
   cadastrarFuncionario,
   editarFuncionario,

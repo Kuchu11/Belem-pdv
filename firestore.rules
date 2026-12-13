@@ -861,7 +861,9 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      allow delete: if administrador()
+        && uid != request.auth.uid
+        && resource.data.ativo == false;
     }
 
     match /categorias/{id} {
