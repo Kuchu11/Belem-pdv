@@ -396,3 +396,20 @@
     font-size: 14px;
   }
 }
+:root[data-theme='light'] .caixa-form input:not([type="checkbox"]),
+:root[data-theme='light'] .caixa-form select,
+:root[data-theme='light'] .caixa-form textarea {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] .caixa-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .caixa-sucesso {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}

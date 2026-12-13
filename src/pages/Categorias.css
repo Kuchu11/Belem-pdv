@@ -334,3 +334,8 @@
     font-size: 12px;
   }
 }
+:root[data-theme='light'] .categorias-erro {
+  background: var(--color-error-background);
+  color: #991b1b;
+  border-color: #fca5a5;
+}

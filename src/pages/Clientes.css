@@ -72,3 +72,19 @@
     font-size: 12px;
   }
 }
+:root[data-theme='light'] .clientes-campo input,
+:root[data-theme='light'] .clientes-campo select {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] .clientes-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .clientes-sucesso {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}

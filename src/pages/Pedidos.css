@@ -639,3 +639,69 @@
   color: #737373;
   cursor: not-allowed;
 }
+:root[data-theme='light'] .pedidos-filtros-grid select {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] .pedidos-indicador-icone,
+:root[data-theme='light'] .pedido-tipo-icone {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+:root[data-theme='light'] .pedido-status-recebido {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+:root[data-theme='light'] .pedido-status-em_preparacao {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+:root[data-theme='light'] .pedido-status-pronto,
+:root[data-theme='light'] .pedido-status-pago,
+:root[data-theme='light'] .pedido-status-concluido {
+  background: var(--color-success-background);
+  color: #166534;
+}
+
+:root[data-theme='light'] .pedido-status-em_entrega {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+:root[data-theme='light'] .pedido-status-pendente,
+:root[data-theme='light'] .pedido-status-estornado {
+  background: var(--color-warning-background);
+  color: #854d0e;
+}
+
+:root[data-theme='light'] .pedido-status-cancelado {
+  background: var(--color-error-background);
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .pedidos-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .pedido-card-impressao .imprimir-comprovante-botao {
+  background: var(--color-background);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+:root[data-theme='light'] .pedido-card-impressao .imprimir-comprovante-botao:hover:not(:disabled) {
+  background: var(--color-surface-dark);
+  border-color: var(--color-primary);
+}
+
+:root[data-theme='light'] .pedido-card-impressao .imprimir-comprovante-botao:disabled {
+  background: var(--color-surface-dark);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  opacity: 0.5;
+}

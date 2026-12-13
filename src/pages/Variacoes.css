@@ -189,3 +189,8 @@
     padding: 12px;
   }
 }
+:root[data-theme='light'] .variacoes-aviso {
+  background: var(--color-warning-background);
+  border-color: #fcd34d;
+  color: #854d0e;
+}

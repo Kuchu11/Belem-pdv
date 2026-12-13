@@ -544,3 +544,63 @@
     min-height: 290px;
   }
 }
+:root[data-theme='light'] .mesas-page .livre {
+  --mesa-cor: #15803d;
+  --mesa-fundo: #dcfce7;
+}
+
+:root[data-theme='light'] .mesas-page .ocupada {
+  --mesa-cor: #dc2626;
+  --mesa-fundo: #fee2e2;
+}
+
+:root[data-theme='light'] .mesas-page .aguardando_pagamento {
+  --mesa-cor: #a16207;
+  --mesa-fundo: #fef3c7;
+}
+
+:root[data-theme='light'] .mesas-erro {
+  background: var(--color-error-background);
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+:root[data-theme='light'] .mesa-abrir {
+  background: #f0fdf4;
+  border-color: #15803d;
+  color: #15803d;
+}
+
+:root[data-theme='light'] .mesa-abrir:hover {
+  background: #dcfce7;
+}
+
+:root[data-theme='light'] .mesa-cancelar {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+:root[data-theme='light'] .mesa-cancelar:hover {
+  background: #fee2e2;
+}
+
+:root[data-theme='light'] .mesas-sucesso {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}
+
+:root[data-theme='light'] .mesas-sucesso button {
+  color: #166534;
+}
+
+:root[data-theme='light'] .mesa-fechamento {
+  background: #fffbeb;
+  border-color: #a16207;
+  color: #a16207;
+}
+
+:root[data-theme='light'] .mesa-fechamento:hover {
+  background: #fef3c7;
+}

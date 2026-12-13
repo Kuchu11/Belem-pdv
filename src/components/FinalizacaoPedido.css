@@ -655,3 +655,29 @@
     font-size: 12px;
   }
 }
+:root[data-theme='light'] .finalizacao-campo select {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] .finalizacao-regiao-resumo {
+  border-color: #86efac;
+}
+
+:root[data-theme='light'] .finalizacao-cliente-encontrado,
+:root[data-theme='light'] .finalizacao-cliente-avulso {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}
+
+:root[data-theme='light'] .finalizacao-cliente-novo {
+  background: var(--color-warning-background);
+  border-color: #fcd34d;
+  color: #854d0e;
+}
+
+:root[data-theme='light'] .finalizacao-endereco-card.selecionado,
+:root[data-theme='light'] .finalizacao-tipo-cliente.selecionado {
+  background: #fef2f2;
+  border-color: var(--color-primary);
+}

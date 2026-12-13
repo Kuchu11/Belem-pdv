@@ -427,3 +427,12 @@
     grid-template-columns: 1fr;
   }
 }
+:root[data-theme='light'] .financeiro-filtros input {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] .financeiro-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}

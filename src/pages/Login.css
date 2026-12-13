@@ -186,3 +186,12 @@
     padding: 22px;
   }
 }
+:root[data-theme='light'] .login-error {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .login-card {
+  box-shadow: 0 8px 28px var(--color-shadow);
+}

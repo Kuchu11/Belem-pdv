@@ -110,3 +110,8 @@
 .receber-pagamento-erro svg {
   flex-shrink: 0;
 }
+:root[data-theme='light'] .receber-pagamento-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}

@@ -1398,3 +1398,55 @@
     font-size: 30px;
   }
 }
+:root[data-theme='light'] .pdv-produto-imagem {
+  color: #71717a;
+}
+
+:root[data-theme='light'] .pdv-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .pdv-modal::backdrop {
+  background: var(--color-overlay);
+}
+
+:root[data-theme='light'] .pdv-opcao.selecionada {
+  background: #fef2f2;
+  border-color: var(--color-primary);
+}
+
+:root[data-theme='light'] .pdv-carrinho-overlay {
+  background: var(--color-overlay);
+}
+
+:root[data-theme='light'] .pdv-mobile-cart {
+  box-shadow: 0 6px 24px var(--color-shadow);
+}
+
+:root[data-theme='light'] .pdv-sucesso {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}
+
+:root[data-theme='light'] .pdv-sucesso button {
+  color: #166534;
+}
+
+:root[data-theme='light'] .pdv-conta-aviso {
+  background: var(--color-warning-background);
+  border-color: #fcd34d;
+  color: #854d0e;
+}
+
+:root[data-theme='light'] .pagamento-restante-button {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+:root[data-theme='light'] .pagamento-sucesso-icon {
+  background: var(--color-success-background);
+  color: var(--color-success);
+}

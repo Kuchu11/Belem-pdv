@@ -152,3 +152,6 @@
     justify-content: flex-end;
   }
 }
+:root[data-theme='light'] .produtos-select {
+  color-scheme: light;
+}

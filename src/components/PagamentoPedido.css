@@ -249,3 +249,16 @@
     font-size: 26px;
   }
 }
+:root[data-theme='light'] .pagamento-pedido-troco,
+:root[data-theme='light'] .pagamento-pedido-status.valido {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}
+
+:root[data-theme='light'] .pagamento-pedido-status.pendente,
+:root[data-theme='light'] .pagamento-pedido-pendente {
+  background: var(--color-warning-background);
+  border-color: #fcd34d;
+  color: #854d0e;
+}
