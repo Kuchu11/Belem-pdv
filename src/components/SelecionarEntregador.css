@@ -129,3 +129,12 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+:root[data-theme='light'] .entregador-vinculado {
+  background: var(--color-success-background);
+  border-color: #86efac;
+  color: #166534;
+}
+
+:root[data-theme='light'] .entregador-formulario select {
+  color-scheme: light;
+}

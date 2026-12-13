@@ -317,3 +317,27 @@
     font-size: 16px;
   }
 }
+:root[data-theme='light'] .entregas-avatar {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+:root[data-theme='light'] .entregas-perfil-status {
+  background: var(--color-success-background);
+  color: #166534;
+}
+
+:root[data-theme='light'] .entregas-botao-sair {
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+:root[data-theme='light'] .entregas-botao-sair:hover {
+  background: var(--color-error-background);
+}
+
+:root[data-theme='light'] .entregas-navegacao button.selecionado {
+  background: #fee2e2;
+  color: #b91c1c;
+}

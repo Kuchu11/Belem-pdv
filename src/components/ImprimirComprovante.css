@@ -136,3 +136,43 @@
   border-color: #dc2626;
   background: #292929;
 }
+:root[data-theme='light'] .imprimir-comprovante-erro {
+  background: var(--color-error-background);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+:root[data-theme='light'] .comanda-impressao-lancamento .imprimir-comprovante-botao,
+:root[data-theme='light'] .mesa-impressao .imprimir-comprovante-botao,
+:root[data-theme='light'] .pagamento-impressao .imprimir-comprovante-botao,
+:root[data-theme='light'] .impressao-venda-finalizada .imprimir-comprovante-botao {
+  background: var(--color-background);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+:root[data-theme='light'] .comanda-impressao-lancamento .imprimir-comprovante-botao:hover:not(:disabled),
+:root[data-theme='light'] .mesa-impressao .imprimir-comprovante-botao:hover:not(:disabled),
+:root[data-theme='light'] .pagamento-impressao .imprimir-comprovante-botao:hover:not(:disabled),
+:root[data-theme='light'] .impressao-venda-finalizada .imprimir-comprovante-botao:hover:not(:disabled) {
+  background: var(--color-surface-dark);
+  border-color: var(--color-primary);
+}
+
+:root[data-theme='light'] .impressao-venda-finalizada {
+  background: var(--color-surface);
+  border-color: #86efac;
+}
+
+:root[data-theme='light'] .impressao-venda-sucesso {
+  background: var(--color-success-background);
+  border-radius: 8px;
+}
+
+:root[data-theme='light'] .impressao-venda-sucesso h3 {
+  color: #166534;
+}
+
+:root[data-theme='light'] .impressao-venda-sucesso p {
+  color: #166534;
+}
