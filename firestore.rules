@@ -83,7 +83,9 @@ service cloud.firestore {
     function taxaEntregaValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'taxaCentavos', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'taxaCentavos', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'taxaCentavos', 'ativo', 'bairros'])
+        && dados.get('bairros', []) is list
+        && dados.get('bairros', []).size() <= 30
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 100
         && dados.taxaCentavos is int && dados.taxaCentavos >= 0
         && dados.taxaCentavos <= 99999 && dados.ativo is bool;

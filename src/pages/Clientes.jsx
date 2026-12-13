@@ -17,7 +17,10 @@ import {
   editarEndereco,
   observarEnderecos
 } from '../services/clientes'
-import { observarTaxasEntrega } from '../services/taxasEntrega'
+import {
+  observarTaxasEntrega,
+  identificarRegioes
+} from '../services/taxasEntrega'
 import { consultarCep } from '../services/cep'
 import HistoricoCliente from '../components/HistoricoCliente'
 import './Clientes.css'
@@ -183,6 +186,23 @@ function EnderecosCliente({ telefone }) {
 
   const ocupado = salvando || buscandoCep
 
+  const regioesIdentificadas = identificarRegioes(
+    form.bairro,
+    regioes
+  )
+
+  const regioesDisponiveis = regioesIdentificadas.length > 0
+    ? regioesIdentificadas
+    : regioes.filter((regiao) => regiao.ativo)
+
+  const regiaoAtual = regioesIdentificadas.length === 1
+    ? regioesIdentificadas[0].id
+    : regioesDisponiveis.some(
+        (regiao) => regiao.id === form.regiaoId
+      )
+      ? form.regiaoId
+      : ''
+
   useEffect(() => observarEnderecos(
     telefone,
     (dados) => {
@@ -236,7 +256,10 @@ function EnderecosCliente({ telefone }) {
 
     setForm((anterior) => ({
       ...anterior,
-      [campo]: valor
+      [campo]: valor,
+      ...(['bairro', 'cep', 'rua'].includes(campo)
+        ? { regiaoId: '' }
+        : {})
     }))
   }
 
@@ -283,9 +306,15 @@ function EnderecosCliente({ telefone }) {
 
     try {
       if (editando) {
-        await editarEndereco(telefone, editando, form)
+        await editarEndereco(telefone, editando, {
+          ...form,
+          regiaoId: regiaoAtual
+        })
       } else {
-        await cadastrarEndereco(telefone, form)
+        await cadastrarEndereco(telefone, {
+          ...form,
+          regiaoId: regiaoAtual
+        })
       }
 
       setAberto(false)
@@ -410,7 +439,7 @@ function EnderecosCliente({ telefone }) {
               Região de entrega
 
               <select
-                value={form.regiaoId}
+                value={regiaoAtual}
                 disabled={
                   ocupado ||
                   carregandoRegioes ||
@@ -424,16 +453,9 @@ function EnderecosCliente({ telefone }) {
                   Definir posteriormente
                 </option>
 
-                {form.regiaoId &&
-                  !regioes.some(
-                    (regiao) => regiao.id === form.regiaoId
-                  ) && (
-                    <option value={form.regiaoId}>
-                      Região não carregada
-                    </option>
-                  )}
+                
 
-                {regioes.map((regiao) => (
+                {regioesDisponiveis.map((regiao) => (
                   <option
                     key={regiao.id}
                     value={regiao.id}
@@ -446,6 +468,18 @@ function EnderecosCliente({ telefone }) {
               </select>
             </label>
           </div>
+
+          {form.bairro.trim() &&
+            !carregandoRegioes &&
+            !erroRegioes && (
+              <p className="clientes-vazio">
+                {regioesIdentificadas.length === 1
+                  ? 'Região identificada automaticamente.'
+                  : regioesIdentificadas.length > 1
+                    ? 'Confira qual região corresponde ao endereço.'
+                    : 'Bairro sem associação automática. Confira a região manualmente.'}
+              </p>
+          )}
 
           {mensagemCep && (
             <p className="clientes-sucesso" role="status">

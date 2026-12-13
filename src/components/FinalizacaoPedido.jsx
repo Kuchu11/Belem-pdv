@@ -19,7 +19,10 @@ import {
   Users,
   Save
 } from 'lucide-react'
-import { observarTaxasEntrega } from '../services/taxasEntrega'
+import {
+  observarTaxasEntrega,
+  identificarRegioes
+} from '../services/taxasEntrega'
 import {
   buscarCliente,
   normalizarTelefone,
@@ -184,9 +187,20 @@ const [erroPedido, setErroPedido] = useState('')
     (taxa) => taxa.ativo
   )
 
-  const regiaoSelecionada = regioesAtivas.find(
-    (taxa) => taxa.id === regiaoId
+  const regioesIdentificadas = identificarRegioes(
+    cliente.bairro,
+    regioesAtivas
   )
+
+  const regioesDisponiveis = regioesIdentificadas.length > 0
+    ? regioesIdentificadas
+    : regioesAtivas
+
+  const regiaoSelecionada = regioesIdentificadas.length === 1
+    ? regioesIdentificadas[0]
+    : regioesDisponiveis.find(
+        (taxa) => taxa.id === regiaoId
+      )
 
   const taxaDisponivel =
     !carregandoTaxas &&
@@ -262,6 +276,11 @@ const [erroPedido, setErroPedido] = useState('')
 
     if (Object.hasOwn(enderecoInicial, campo)) {
       setEnderecoId('')
+
+      if (['bairro', 'cep', 'rua'].includes(campo)) {
+        setRegiaoId('')
+        setErroPedido('')
+      }
     }
 
     setCliente((anterior) => ({
@@ -520,6 +539,7 @@ const [erroPedido, setErroPedido] = useState('')
       }))
 
       setEnderecoId('')
+      setRegiaoId('')
 
       const localidade = [
         endereco.cidade,
@@ -595,6 +615,17 @@ const [erroPedido, setErroPedido] = useState('')
   } catch (error) {
     setErroPedido(error.message)
     return
+  }
+
+  if (
+    tipo === 'entrega' &&
+    regioesIdentificadas.length === 0
+  ) {
+    const conferirRegiao = window.confirm(
+      `O bairro ${cliente.bairro} não está associado automaticamente à região ${regiaoSelecionada.nome}. Confirma que esta região e sua taxa estão corretas?`
+    )
+
+    if (!conferirRegiao) return
   }
 
   const confirmar = window.confirm(
@@ -1020,97 +1051,6 @@ function fecharFinalizacao() {
               )}
 
               <section className="finalizacao-section">
-                <h3>
-                  <MapPin size={20} />
-                  Região de entrega
-                </h3>
-
-                <label className="finalizacao-campo">
-                  Selecione a região
-
-                  <select
-                    value={regiaoSelecionada?.id || ''}
-                    onChange={(event) => {
-                      setRegiaoId(event.target.value)
-                      setEnderecoId('')
-                      setErroCadastro('')
-                      setMensagem('')
-                    }}
-                    disabled={
-                      carregandoTaxas ||
-                      Boolean(erroTaxas) ||
-                      regioesAtivas.length === 0
-                    }
-                  >
-                    <option value="">
-                      {carregandoTaxas
-                        ? 'Carregando regiões...'
-                        : 'Selecione uma região'}
-                    </option>
-
-                    {regioesAtivas.map((regiao) => (
-                      <option
-                        key={regiao.id}
-                        value={regiao.id}
-                      >
-                        {regiao.nome} — {
-                          regiao.taxaCentavos === 0
-                            ? 'Grátis'
-                            : formatCurrency(regiao.taxaCentavos)
-                        }
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {erroTaxas && (
-                  <div className="pdv-erro" role="alert">
-                    {erroTaxas}
-                  </div>
-                )}
-
-                {!carregandoTaxas &&
-                  !erroTaxas &&
-                  regioesAtivas.length === 0 && (
-                    <div className="pdv-erro" role="alert">
-                      Nenhuma região disponível para entrega.
-                    </div>
-                  )}
-
-                {!carregandoTaxas &&
-                  !erroTaxas &&
-                  regiaoId &&
-                  !regiaoSelecionada && (
-                    <div className="pdv-erro" role="alert">
-                      A região selecionada não está disponível.
-                      Selecione outra região.
-                    </div>
-                  )}
-
-                {taxaDisponivel && (
-                  <div className="finalizacao-regiao-resumo">
-                    <div>
-                      <MapPin size={20} />
-
-                      <div>
-                        <strong>
-                          {regiaoSelecionada.nome}
-                        </strong>
-
-                        <span>Entrega disponível</span>
-                      </div>
-                    </div>
-
-                    <strong>
-                      {taxaEntrega === 0
-                        ? 'Grátis'
-                        : formatCurrency(taxaEntrega)}
-                    </strong>
-                  </div>
-                )}
-              </section>
-
-              <section className="finalizacao-section">
                 <h3>Endereço de entrega</h3>
 
                 <div className="finalizacao-busca-cep">
@@ -1237,6 +1177,112 @@ function fecharFinalizacao() {
                   />
                 </label>
 
+                </section>
+
+              <section className="finalizacao-section">
+                <h3>
+                  <MapPin size={20} />
+                  Região de entrega
+                </h3>
+
+                <label className="finalizacao-campo">
+                  Selecione a região
+
+                  <select
+                    value={regiaoSelecionada?.id || ''}
+                    onChange={(event) => {
+                      setRegiaoId(event.target.value)
+                      setEnderecoId('')
+                      setErroCadastro('')
+                      setMensagem('')
+                    }}
+                    disabled={
+                      carregandoTaxas ||
+                      Boolean(erroTaxas) ||
+                      regioesAtivas.length === 0
+                    }
+                  >
+                    <option value="">
+                      {carregandoTaxas
+                        ? 'Carregando regiões...'
+                        : 'Selecione uma região'}
+                    </option>
+
+                    {regioesDisponiveis.map((regiao) => (
+                      <option
+                        key={regiao.id}
+                        value={regiao.id}
+                      >
+                        {regiao.nome} — {
+                          regiao.taxaCentavos === 0
+                            ? 'Grátis'
+                            : formatCurrency(regiao.taxaCentavos)
+                        }
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {cliente.bairro.trim() &&
+                  !carregandoTaxas &&
+                  !erroTaxas && (
+                    <p className="finalizacao-aviso">
+                      {regioesIdentificadas.length === 1
+                        ? 'Região identificada automaticamente pelo bairro.'
+                        : regioesIdentificadas.length > 1
+                          ? 'Existe mais de uma região correspondente. Confira a região correta.'
+                          : 'Bairro não associado a uma região. Confira manualmente a região e a taxa antes de confirmar.'}
+                    </p>
+                )}
+
+                {erroTaxas && (
+                  <div className="pdv-erro" role="alert">
+                    {erroTaxas}
+                  </div>
+                )}
+
+                {!carregandoTaxas &&
+                  !erroTaxas &&
+                  regioesAtivas.length === 0 && (
+                    <div className="pdv-erro" role="alert">
+                      Nenhuma região disponível para entrega.
+                    </div>
+                  )}
+
+                {!carregandoTaxas &&
+                  !erroTaxas &&
+                  regiaoId &&
+                  !regiaoSelecionada && (
+                    <div className="pdv-erro" role="alert">
+                      A região selecionada não está disponível.
+                      Selecione outra região.
+                    </div>
+                  )}
+
+                {taxaDisponivel && (
+                  <div className="finalizacao-regiao-resumo">
+                    <div>
+                      <MapPin size={20} />
+
+                      <div>
+                        <strong>
+                          {regiaoSelecionada.nome}
+                        </strong>
+
+                        <span>Entrega disponível</span>
+                      </div>
+                    </div>
+
+                    <strong>
+                      {taxaEntrega === 0
+                        ? 'Grátis'
+                        : formatCurrency(taxaEntrega)}
+                    </strong>
+                  </div>
+                )}
+              </section>
+
+              <section className="finalizacao-section">
                 {podeSalvarEndereco && (
                   <div className="finalizacao-cadastro-opcional">
                     <label className="finalizacao-checkbox">

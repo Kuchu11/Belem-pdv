@@ -12,6 +12,7 @@ import {
   Save
 } from 'lucide-react'
 import {
+  bairrosDaRegiao,
   observarTaxasEntrega,
   cadastrarTaxaEntrega,
   editarTaxaEntrega,
@@ -35,6 +36,7 @@ function TaxasEntrega() {
   const [pesquisa, setPesquisa] = useState('')
   const [nome, setNome] = useState('')
   const [valor, setValor] = useState('')
+  const [bairros, setBairros] = useState('')
   const [editando, setEditando] = useState(null)
   const [formAberto, setFormAberto] = useState(false)
   const [carregando, setCarregando] = useState(true)
@@ -65,13 +67,14 @@ function TaxasEntrega() {
   const inativas = taxas.length - ativas
 
   const taxasFiltradas = taxas.filter((taxa) =>
-    normalizar(taxa.nome).includes(
-      normalizar(pesquisa)
+    bairrosDaRegiao(taxa).some(
+      (bairro) => bairro.includes(normalizar(pesquisa))
     )
   )
 
   function novaRegiao() {
     setNome('')
+    setBairros('')
     setValor('')
     setEditando(null)
     setErro('')
@@ -80,6 +83,7 @@ function TaxasEntrega() {
 
   function abrirEdicao(taxa) {
     setNome(taxa.nome)
+    setBairros((taxa.bairros || []).join(', '))
     setValor(
       (taxa.taxaCentavos / 100)
         .toFixed(2)
@@ -97,6 +101,7 @@ function TaxasEntrega() {
 
   function fecharFormulario() {
     setNome('')
+    setBairros('')
     setValor('')
     setEditando(null)
     setErro('')
@@ -128,6 +133,40 @@ function TaxasEntrega() {
       Number(reais) * 100 +
       Number(centavos.padEnd(2, '0'))
 
+    const bairrosLista = [
+      ...new Set(
+        bairros.split(/[,;\n]/)
+          .map(normalizar)
+          .filter(Boolean)
+      )
+    ]
+
+    if (
+      bairrosLista.length > 30 ||
+      bairrosLista.some((bairro) => bairro.length > 100)
+    ) {
+      setErro('Informe até 30 bairros, com até 100 caracteres cada.')
+      return
+    }
+
+    const nomesRegiao = [
+      normalizar(nomeFormatado),
+      ...bairrosLista
+    ]
+
+    const conflito = taxas.find(
+      (taxa) =>
+        taxa.id !== editando &&
+        bairrosDaRegiao(taxa).some(
+          (bairro) => nomesRegiao.includes(bairro)
+        )
+    )
+
+    if (conflito) {
+      setErro(`Um dos bairros já está associado à região ${conflito.nome}.`)
+      return
+    }
+
     const duplicada = taxas.some(
       (taxa) =>
         taxa.id !== editando &&
@@ -146,7 +185,8 @@ function TaxasEntrega() {
     try {
       const taxa = {
         nome: nomeFormatado,
-        taxaCentavos
+        taxaCentavos,
+        bairros: bairrosLista
       }
 
       if (editando) {
@@ -316,6 +356,24 @@ function TaxasEntrega() {
               />
             </div>
 
+            <div className="produtos-campo">
+              <label htmlFor="bairrosRegiao">
+                Bairros e nomes alternativos
+              </label>
+
+              <input
+                id="bairrosRegiao"
+                type="text"
+                value={bairros}
+                placeholder="Separe os bairros por vírgula"
+                maxLength={3030}
+                onChange={(event) =>
+                  setBairros(event.target.value)
+                }
+                disabled={salvando}
+              />
+            </div>
+
             <div className="categorias-form-actions">
               <button
                 type="button"
@@ -379,6 +437,12 @@ function TaxasEntrega() {
 
               <div className="categorias-item-info">
                 <h3>{taxa.nome}</h3>
+
+                {taxa.bairros?.length > 0 && (
+                  <span>
+                    Bairros: {taxa.bairros.join(', ')}
+                  </span>
+                )}
 
                 <span className={
                   taxa.ativo

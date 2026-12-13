@@ -9,6 +9,36 @@ import { db } from './firebase'
 
 const taxasRef = collection(db, 'taxasEntrega')
 
+function normalizarBairro(valor) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+}
+
+function bairrosDaRegiao(regiao) {
+  return [
+    regiao.nome,
+    ...(Array.isArray(regiao.bairros) ? regiao.bairros : [])
+  ]
+    .map(normalizarBairro)
+    .filter(Boolean)
+}
+
+function identificarRegioes(bairro, regioes) {
+  const nome = normalizarBairro(bairro)
+
+  if (!nome) return []
+
+  return regioes.filter(
+    (regiao) =>
+      regiao.ativo &&
+      bairrosDaRegiao(regiao).includes(nome)
+  )
+}
+
 function observarTaxasEntrega(onSuccess, onError) {
   return onSnapshot(
     taxasRef,
@@ -29,7 +59,7 @@ function observarTaxasEntrega(onSuccess, onError) {
 }
 
 function validarTaxa(taxa) {
-  const nome = taxa.nome.trim()
+  const nome = String(taxa.nome ?? '').trim()
 
   if (!nome || nome.length > 100) {
     throw new Error('Informe um nome de região válido.')
@@ -43,9 +73,31 @@ function validarTaxa(taxa) {
     throw new Error('Informe uma taxa de entrega válida.')
   }
 
+  const bairrosInformados = Array.isArray(taxa.bairros)
+    ? taxa.bairros
+    : []
+
+  const bairros = [
+    ...new Set(
+      bairrosInformados
+        .map(normalizarBairro)
+        .filter(Boolean)
+    )
+  ]
+
+  if (
+    bairros.length > 30 ||
+    bairros.some((bairro) => bairro.length > 100)
+  ) {
+    throw new Error(
+      'Informe até 30 bairros ou nomes alternativos, com até 100 caracteres cada.'
+    )
+  }
+
   return {
     nome,
-    taxaCentavos: taxa.taxaCentavos
+    taxaCentavos: taxa.taxaCentavos,
+    bairros
   }
 }
 
@@ -71,6 +123,9 @@ async function alterarStatusTaxaEntrega(id, ativo) {
 }
 
 export {
+  normalizarBairro,
+  bairrosDaRegiao,
+  identificarRegioes,
   observarTaxasEntrega,
   cadastrarTaxaEntrega,
   editarTaxaEntrega,
