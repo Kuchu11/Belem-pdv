@@ -1,8 +1,6 @@
-import { Routes, Route, Navigate, Link } from 'react-router-dom'
-import {
-  LayoutDashboard,
-  LockKeyhole
-} from 'lucide-react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { LockKeyhole } from 'lucide-react'
+import Administracao from '../pages/Administracao'
 import { signOut } from 'firebase/auth'
 import Pdv from '../pages/Pdv'
 import Login from '../pages/Login'
@@ -40,8 +38,7 @@ async function sair() {
 function AreaInicial({
   title,
   description,
-  icon,
-  administrador
+  icon
 }) {
   return (
     <div className="session-area">
@@ -52,60 +49,6 @@ function AreaInicial({
       />
 
       <div className="session-actions">
-        {administrador && (
-          <>
-            <Link className="login-button" to="/pdv">
-              Acessar PDV
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/administracao/categorias"
-            >
-              Gerenciar categorias
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/administracao/produtos"
-            >
-              Gerenciar produtos
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/administracao/taxas-entrega"
-            >
-              Gerenciar taxas de entrega
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/administracao/funcionarios"
-            >
-              Gerenciar funcionários
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/administracao/financeiro"
-            >
-              Controle financeiro
-            </Link>
-
-            <Link className="login-button" to="/caixa">
-              Controle de caixa
-            </Link>
-
-            <Link
-              className="login-button"
-              to="/configuracoes"
-            >
-              Configurar impressora
-            </Link>
-          </>
-        )}
-
         <button className="login-button" onClick={sair}>
           Sair da conta
         </button>
@@ -211,12 +154,7 @@ function AppRoutes() {
         element={
           administrador
             ? (
-              <AreaInicial
-                title="Administração"
-                description={`Bem-vindo, ${usuario.nome}`}
-                icon={LayoutDashboard}
-                administrador
-              />
+              <Administracao usuario={usuario} onLogout={sair} />
             )
             : <Navigate to={destino} replace />
         }
