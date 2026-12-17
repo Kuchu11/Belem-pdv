@@ -5,6 +5,7 @@ import {
   getDocsFromServer
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 const formasPagamento = [
   'pixCentavos',
@@ -119,6 +120,7 @@ async function consultarFinanceiro(dataInicial, dataFinal) {
     throw new Error('Selecione um período de até 31 dias.')
   }
 
+  await exigirConfirmacao('Autorize a consulta do relatório financeiro.')
   const inicio = new Date(inicioMs)
   const fim = new Date(fimMs)
 

@@ -6,6 +6,7 @@ import {
   onSnapshot
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 const produtosRef = collection(db, 'produtos')
 
@@ -29,6 +30,7 @@ function observarProdutos(onSuccess, onError) {
 }
 
 async function cadastrarProduto(produto) {
+  await exigirConfirmacao('Autorize a alteração de produtos e preços.', 'cardapio')
   return addDoc(produtosRef, {
     nome: produto.nome.trim(),
     categoriaId: produto.categoriaId,
@@ -38,6 +40,7 @@ async function cadastrarProduto(produto) {
 }
 
 async function editarProduto(id, produto) {
+  await exigirConfirmacao('Autorize a alteração de produtos e preços.', 'cardapio')
   return updateDoc(doc(db, 'produtos', id), {
     nome: produto.nome.trim(),
     categoriaId: produto.categoriaId,
@@ -46,6 +49,7 @@ async function editarProduto(id, produto) {
 }
 
 async function alterarStatusProduto(id, ativo) {
+  await exigirConfirmacao('Autorize a alteração de produtos e preços.', 'cardapio')
   return updateDoc(doc(db, 'produtos', id), {
     ativo
   })

@@ -8,6 +8,7 @@ import {
   getDocsFromServer
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 import {
   gerarComprovantePedido,
   gerarPedidoCozinha,
@@ -146,6 +147,7 @@ async function consultarLancamentoCozinha(
 }
 
 async function consultarComprovanteCaixa(caixaId) {
+  await exigirConfirmacao('Autorize o acesso ao comprovante de fechamento de caixa.', 'fechamentos')
   const caixa = await consultarDocumento(
     doc(db, 'caixas', caixaId)
   )

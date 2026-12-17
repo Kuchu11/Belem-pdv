@@ -52,13 +52,13 @@ Decisão de 16/12/2026 para a cozinha. Preservar conteúdo e formatação origin
 - A transação de aceite lê apenas a oferta e o perfil autenticado. As regras conferem os dois documentos de entrega antes e depois da operação. Atribuição e encerramento da oferta devem ser atômicos. Manter o status pronto até a saída.
 - Fechar ofertas gravando apenas disponivel igual a false. Preservar atribuição manual, reatribuição, cancelamento, recebimento e conclusão.
 - Na implantação, atualizar os clientes de atendimento junto com as regras. A primeira sincronização da tela de pedidos ativos verifica os pedidos prontos anteriores e cria ofertas ausentes.
-- Rode node tests/entregas.mjs para a simulação em memória. A suíte tests/regrasFirestore.mjs requer Firebase CLI e emulador Firestore local. Use apenas o projeto fictício demo-belem e firebase.emulador.json. Não instalar ferramentas sem autorização.
+- Rode node tests/entregas.mjs para a simulação em memória. A suíte tests/regrasFirestore.mjs requer Firebase CLI e emuladores locais do Firestore e Authentication. Use apenas o projeto fictício demo-belem e firebase.emulador.json. Não instalar ferramentas sem autorização.
 
 ## Validação local das regras
 
 - Firebase CLI 16.0.0 e emulador Firestore 1.23.0 instalados com autorização. Usar Node 26 e o Java 25 do Android Studio no processo do teste. O Java 21 padrão desta máquina não atende à CLI 16.
 - A suíte exige o hub local e verifica projeto, host, porta e transporte de cada cliente antes da primeira escrita. Não carregar o Firebase da aplicação. Os serviços de regressão recebem conexões do emulador. A identidade especial owner serve apenas para preparar cenários fictícios.
-- A execução de 16/12/2026 confirmou 41 recusas em entregas, 35 em impressão e 16 em regressões. Preservar a conferência do perfil ativo da central mesmo quando o último sinal ainda é recente.
+- Usar somente Firestore em 127.0.0.1:8787 e Authentication em 127.0.0.1:9099. Em 17/12/2026 houve 129 recusas esperadas, sendo 41 em entregas, 35 em impressão, 16 em regressões e 37 em confirmação administrativa. Preservar a conferência do perfil ativo da central mesmo quando o último sinal ainda é recente.
 - Para repetir em um PowerShell isolado sem credenciais, use os comandos abaixo. A variável SOMENTE_LEITURA com valor 1 encerra após a pré-verificação. A segunda execução repete a pré-verificação e roda os testes.
 
 ```powershell
@@ -73,8 +73,16 @@ $env:FIREBASE_CONFIG = $null
 $env:GCLOUD_PROJECT = 'demo-belem'
 $env:GOOGLE_CLOUD_PROJECT = 'demo-belem'
 $env:SOMENTE_LEITURA = '1'
-firebase.cmd emulators:exec --only firestore --project demo-belem --config firebase.emulador.json "node tests/regrasFirestore.mjs"
+firebase.cmd emulators:exec --only firestore,auth --project demo-belem --config firebase.emulador.json "node tests/regrasFirestore.mjs"
 if ($LASTEXITCODE) { throw 'Falha na pré-verificação' }
 $env:SOMENTE_LEITURA = '0'
-firebase.cmd emulators:exec --only firestore --project demo-belem --config firebase.emulador.json "node tests/regrasFirestore.mjs"
+firebase.cmd emulators:exec --only firestore,auth --project demo-belem --config firebase.emulador.json "node tests/regrasFirestore.mjs"
 ```
+
+## Encerramento das funcionalidades da versão
+
+- Manter o gerenciamento atual de funcionários, sem cadastro público com aprovação ou login pelo Google. A limpeza de dados fictícios foi apenas planejada. Qualquer execução exige autorização separada e backup validado.
+- Confirmar a senha da própria conta com Firebase Authentication. Nunca persistir a senha ou a autorização administrativa. Revalidar o perfil ativo. O cardápio compartilha até 295 segundos sem renovação automática. Taxas e fechamentos têm grupos separados. Estornos e alterações de funcionários exigem nova confirmação a cada operação.
+- Bloquear localmente ao ocultar o aplicativo, sair, trocar de usuário ou perder o perfil administrativo. O bloqueio não revoga tokens no servidor nem desfaz operações já enviadas.
+- As regras exigem administrador ativo, provedor de senha e auth_time do token com idade de zero a menos de 300 segundos pelo relógio do servidor. Login recente também atende ao requisito. O servidor não distingue grupos do diálogo. Preservar as leituras operacionais necessárias ao atendimento. O relatório financeiro é calculado no cliente e as APIs de contas do Authentication são independentes das regras do Firestore.
+- Aguardar revisão antes de publicar regras ou preparar o APK. Não iniciar novas funcionalidades ou manual nesta versão sem nova solicitação.

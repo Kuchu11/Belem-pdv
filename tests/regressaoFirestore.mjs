@@ -18,6 +18,12 @@ async function importarServicos(conexoes) {
       if (!contexto.parentURL?.startsWith(raiz)) return proximo(nome, contexto)
       const uid = new URL(contexto.parentURL).searchParams.get('perfil')
       assert.ok(Object.hasOwn(conexoes, uid))
+      if (nome === './confirmacao') {
+        assert.ok(['loja', 'gerente'].includes(uid))
+        const codigo = 'export async function exigirConfirmacao() { if ("' + uid +
+          '" !== "gerente") throw Error("Confirmação inesperada") }'
+        return { url: 'data:text/javascript,' + encodeURIComponent(codigo), shortCircuit: true }
+      }
       if (nome === './firebase') {
         const codigo = 'export const auth = { currentUser: { uid: "' + uid +
           '" } }, db = globalThis.conexoesLocais[auth.currentUser.uid]'

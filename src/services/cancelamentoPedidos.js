@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { encerrarOferta } from './entregasDisponiveis'
+import { exigirConfirmacao } from './confirmacao'
 
 const situacoesCancelaveis = [
   'recebido',
@@ -51,6 +52,9 @@ async function cancelarPedido(
     )
   }
 
+  if (pagamentoEsperado === 'pago' && estornoConfirmado === true) {
+    await exigirConfirmacao('Autorize o cancelamento e o estorno do pedido pago.')
+  }
   const referencia = doc(db, 'pedidos', pedidoId)
   const usuarioRef = doc(db, 'usuarios', usuario.uid)
 

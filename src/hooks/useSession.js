@@ -3,6 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db } from '../services/firebase'
 import { useGerenciarCentral } from './useCentral'
+import { bloquearIdentidade } from '../services/confirmacao'
 
 const perfis = ['administrador', 'atendente', 'entregador']
 
@@ -15,6 +16,7 @@ function useSession() {
     let unsubscribeProfile
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      bloquearIdentidade()
       unsubscribeProfile?.()
 
       if (!user) {
@@ -39,6 +41,7 @@ function useSession() {
           }
 
           const perfil = snapshot.data()
+          if (!perfil.ativo || perfil.perfil !== 'administrador') bloquearIdentidade()
 
           if (perfil.ativo !== true || !perfis.includes(perfil.perfil)) {
             setSession({

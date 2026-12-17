@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { regressao } from './regressaoFirestore.mjs'
+import { testarRegrasAdministrativas, testarSenha } from './confirmacao.mjs'
 import { initializeApp, deleteApp } from 'firebase/app'
 import {
   collection, connectFirestoreEmulator, doc, getDocFromServer, getDocsFromServer,
@@ -15,15 +16,20 @@ const hub = process.env.FIREBASE_EMULATOR_HUB
 assert.match(hub, /^127\.0\.0\.1:\d+$/)
 const resposta = await fetch('http://' + hub + '/emulators', { redirect: 'error' })
 assert.ok(resposta.ok)
-const { firestore } = await resposta.json()
+const { firestore, auth: servidorAuth } = await resposta.json()
+assert.equal(servidorAuth.host, '127.0.0.1')
+assert.equal(servidorAuth.port, 9099)
+assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099')
 assert.equal(firestore.host, '127.0.0.1')
 assert.equal(firestore.port, 8787)
 const apps = []
-function conectar(uid) {
-  const app = initializeApp({ projectId }, uid || 'anonimo')
+function conectar(uid, nome = uid, tempo = Math.floor(Date.now() / 1000)) {
+  const app = initializeApp({ projectId }, nome || 'anonimo')
   apps.push(app)
   const db = getFirestore(app)
-  const opcoes = uid ? { mockUserToken: uid === 'owner' ? 'owner' : { sub: uid } } : {}
+  const opcoes = uid ? { mockUserToken: uid === 'owner' ? 'owner' : {
+    sub: uid, auth_time: tempo, firebase: { sign_in_provider: 'password', identities: {} }
+  } } : {}
   connectFirestoreEmulator(db, '127.0.0.1', 8787, opcoes)
   assert.equal(db.app.options.projectId, projectId)
   assert.equal(db._settings.host, process.env.FIRESTORE_EMULATOR_HOST)
@@ -258,10 +264,10 @@ try {
   const { sessaoId, comanda, lancamento } = await regressao({ loja, gerente, um, suspenso, negar })
   const bloqueiosRegressao = bloqueios - antesRegressao
   console.log('Regressões OK.', bloqueiosRegressao, 'negações esperadas')
-  function solicitarVia(db, tipo, origem, item = '') {
+  function solicitarVia(db, tipo, origem, item = '', uid = db.app.name) {
     const chave = crypto.randomUUID().replaceAll('-', '').repeat(2)
     return setDoc(doc(db, 'filaImpressao', chave), {
-      ...pedidoImpressao, uid: db.app.name, tipo, origem, lancamento: item
+      ...pedidoImpressao, uid, tipo, origem, lancamento: item
     })
   }
   await renovar(true)
@@ -281,6 +287,10 @@ try {
   await negar(solicitarVia(loja, 'caixa', sessaoId))
   await solicitarVia(gerente, 'caixa', sessaoId)
   console.log('Impressão OK.', bloqueios - bloqueiosEntregas - bloqueiosRegressao, 'negações esperadas')
+  const antesIdentidade = bloqueios
+  await testarRegrasAdministrativas({ conectar, admin, gerente, loja, negar, sessaoId, solicitarVia })
+  await testarSenha(admin)
+  console.log('Identidade administrativa OK.', bloqueios - antesIdentidade, 'negações esperadas')
   console.log('Total de negações esperadas:', bloqueios)
 } finally {
   await Promise.all(apps.map(app => deleteApp(app)))

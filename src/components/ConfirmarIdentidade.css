@@ -1,0 +1,74 @@
+.confirmar-identidade {
+  width: min(420px, 92vw);
+  max-height: 90dvh;
+  margin: auto;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.confirmar-identidade::backdrop {
+  background: var(--color-overlay);
+}
+
+.confirmar-identidade form {
+  display: grid;
+  gap: 14px;
+}
+
+.confirmar-identidade h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 20px;
+}
+
+.confirmar-identidade p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.confirmar-identidade svg,
+.confirmar-identidade [role="alert"] {
+  color: var(--color-error);
+}
+
+.confirmar-identidade input,
+.confirmar-identidade button {
+  color: inherit;
+  min-width: 0;
+  min-height: 48px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  padding: 10px;
+}
+
+.confirmar-identidade input {
+  width: 100%;
+  font-size: 16px;
+}
+
+.confirmar-identidade form > div {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.confirmar-identidade button {
+  flex: 1 1 110px;
+  font-weight: 600;
+}
+
+.confirmar-identidade button[type="submit"] {
+  background: var(--color-primary);
+  color: white;
+}
+
+.confirmar-identidade button:disabled {
+  opacity: .65;
+}

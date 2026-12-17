@@ -15,6 +15,14 @@ service cloud.firestore {
         && perfilUsuario().perfil == 'administrador';
     }
 
+    function administradorRecente() {
+      let agora = request.time.toMillis();
+      let login = request.auth.token.auth_time;
+      return administrador() && login is int
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && login * 1000 <= agora && agora < (login + 300) * 1000;
+    }
+
     function atendimento() {
       return autenticado() && perfilUsuario().ativo == true
         && perfilUsuario().perfil in ['administrador', 'atendente'];
@@ -555,7 +563,7 @@ service cloud.firestore {
             antes.statusPagamento == 'pendente' && antes.pagamento == null
             && depois.statusPagamento == 'cancelado' && depois.estornoCentavos == 0
           ) || (
-            antes.statusPagamento == 'pago' && administrador()
+            antes.statusPagamento == 'pago' && administradorRecente()
             && pagamentoValido(antes.pagamento, antes.totalCentavos)
             && depois.statusPagamento == 'estornado'
             && depois.estornoCentavos == antes.totalCentavos
@@ -850,18 +858,18 @@ service cloud.firestore {
     match /usuarios/{uid} {
       allow get: if autenticado() && request.auth.uid == uid;
 
-      allow get, list: if administrador();
+      allow get, list: if administradorRecente();
 
       allow get, list: if atendimento()
         && resource.data.perfil == 'entregador'
         && resource.data.ativo == true;
 
-      allow create: if administrador()
+      allow create: if administradorRecente()
         && uid != request.auth.uid
         && funcionarioValido()
         && request.resource.data.ativo == true;
 
-      allow update: if administrador()
+      allow update: if administradorRecente()
         && funcionarioValido()
         && request.resource.data.email == resource.data.email
         && (
@@ -872,26 +880,26 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if administrador()
+      allow delete: if administradorRecente()
         && uid != request.auth.uid
         && resource.data.ativo == false;
     }
 
     match /categorias/{id} {
       allow read: if atendimento();
-      allow create, update: if administrador() && categoriaValida();
+      allow create, update: if administradorRecente() && categoriaValida();
       allow delete: if false;
     }
 
     match /produtos/{id} {
       allow read: if atendimento();
-      allow create, update: if administrador() && produtoValido();
+      allow create, update: if administradorRecente() && produtoValido();
       allow delete: if false;
 
       match /grupos/{grupoId} {
         allow read: if atendimento();
 
-        allow create, update: if administrador()
+        allow create, update: if administradorRecente()
           && exists(/databases/$(database)/documents/produtos/$(id))
           && grupoValido();
 
@@ -900,7 +908,7 @@ service cloud.firestore {
         match /opcoes/{opcaoId} {
           allow read: if atendimento();
 
-          allow create, update: if administrador()
+          allow create, update: if administradorRecente()
             && exists(/databases/$(database)/documents/produtos/$(id)/grupos/$(grupoId))
             && opcaoValida();
 
@@ -911,20 +919,20 @@ service cloud.firestore {
 
     match /taxasEntrega/{id} {
       allow read: if atendimento();
-      allow create, update: if administrador() && taxaEntregaValida();
+      allow create, update: if administradorRecente() && taxaEntregaValida();
       allow delete: if false;
     }
 
     match /configuracoes/mesas {
       allow read: if atendimento();
 
-      allow create: if administrador()
+      allow create: if administradorRecente()
         && configuracaoMesasValida()
         && request.resource.data.mesasEmUso == [];
 
       allow update: if atendimento() && configuracaoMesasValida()
         && (
-          (administrador() && request.resource.data.mesasEmUso == resource.data.get('mesasEmUso', [])
+          (administradorRecente() && request.resource.data.mesasEmUso == resource.data.get('mesasEmUso', [])
             && (request.resource.data.quantidade >= resource.data.quantidade
               || resource.data.get('mesasEmUso', []).size() == 0))
           || aberturaConfiguracaoValida()
@@ -1084,7 +1092,7 @@ service cloud.firestore {
     }
 
     match /caixas/{caixaId} {
-      allow read: if administrador();
+      allow read: if administradorRecente();
 
       allow create: if atendimento()
         && arquivoCaixaValido(caixaId);
@@ -1162,7 +1170,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/comandas/$(id)))
         || (d.tipo == 'lancamento' && item is string && item.matches('^[a-zA-Z0-9_-]{1,128}$')
           && exists(/databases/$(database)/documents/comandas/$(id)/lancamentos/$(item)))
-        || (d.tipo == 'caixa' && item == '' && administrador()
+        || (d.tipo == 'caixa' && item == '' && administradorRecente()
           && get(/databases/$(database)/documents/usuarios/$(c.uid)).data.perfil == 'administrador'
           && exists(/databases/$(database)/documents/caixas/$(id)))
       );

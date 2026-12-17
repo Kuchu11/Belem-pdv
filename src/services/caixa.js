@@ -12,6 +12,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 const estadoRef = doc(db, 'configuracoes', 'caixa')
 
@@ -491,6 +492,7 @@ async function consultarRecebimentosCaixa(dataInicial, dataFinal) {
 }
 
 async function consultarFechamentos() {
+  await exigirConfirmacao('Autorize a consulta do histórico de fechamentos.', 'fechamentos')
   const snapshot = await getDocsFromServer(
     query(
       collection(db, 'caixas'),

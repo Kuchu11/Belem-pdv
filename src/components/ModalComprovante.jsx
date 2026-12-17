@@ -2,6 +2,7 @@ import { onSnapshot } from 'firebase/firestore'
 import { referenciaImpressao, solicitar } from '../services/filaImpressao'
 import { useCentral } from '../hooks/useCentral'
 import { auth } from '../services/firebase'
+import { exigirConfirmacao } from '../services/confirmacao'
 import { useEffect, useRef, useState } from 'react'
 import {
   Printer,
@@ -77,6 +78,9 @@ function ModalComprovante({
     setMensagem('')
 
     try {
+      if (fonte.tipo === 'caixa') {
+        await exigirConfirmacao('Autorize a impressão do fechamento de caixa.', 'fechamentos')
+      }
       if (remota) {
         await solicitar(fila.ref, fonte, pedido)
         setMensagem('Solicitação registrada na central.')

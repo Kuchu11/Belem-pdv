@@ -17,6 +17,7 @@ import {
   where
 } from 'firebase/firestore'
 import { auth, db, firebaseConfig } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 const funcionariosRef = collection(db, 'usuarios')
 
@@ -26,7 +27,8 @@ const perfis = [
   'entregador'
 ]
 
-async function verificarAdministrador() {
+async function verificarAdministrador(acao) {
+  await exigirConfirmacao(acao)
   const usuario = auth.currentUser
 
   if (!usuario) {
@@ -105,7 +107,7 @@ function validarEmail(valor) {
 }
 
 async function cadastrarFuncionario(dados) {
-  const administrador = await verificarAdministrador()
+  const administrador = await verificarAdministrador('Autorize a criação de uma conta de funcionário.')
 
   const nome = validarNome(dados.nome)
   const email = validarEmail(dados.email)
@@ -182,7 +184,7 @@ async function cadastrarFuncionario(dados) {
 }
 
 async function editarFuncionario(id, dados) {
-  const administrador = await verificarAdministrador()
+  const administrador = await verificarAdministrador('Autorize a edição dos dados e permissões do funcionário.')
 
   const nome = validarNome(dados.nome)
   const perfil = validarPerfil(dados.perfil)
@@ -215,7 +217,9 @@ async function editarFuncionario(id, dados) {
 }
 
 async function alterarStatusFuncionario(id, ativo) {
-  const administrador = await verificarAdministrador()
+  const administrador = await verificarAdministrador(ativo
+    ? 'Autorize a reativação do funcionário.'
+    : 'Autorize a desativação do funcionário.')
 
   if (id === administrador.uid) {
     throw new Error(
@@ -233,7 +237,7 @@ async function alterarStatusFuncionario(id, ativo) {
 }
 
 async function redefinirSenhaFuncionario(id) {
-  await verificarAdministrador()
+  await verificarAdministrador('Autorize o envio da redefinição de senha do funcionário.')
 
   const snapshot = await getDocFromServer(
     doc(funcionariosRef, id)
@@ -249,7 +253,7 @@ async function redefinirSenhaFuncionario(id) {
 }
 
 async function excluirFuncionario(id) {
-  const administrador = await verificarAdministrador()
+  const administrador = await verificarAdministrador('Autorize a exclusão do perfil do funcionário.')
 
   if (id === administrador.uid) {
     throw new Error(

@@ -6,6 +6,7 @@ import {
   onSnapshot
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 function gruposRef(produtoId) {
   return collection(db, 'produtos', produtoId, 'grupos')
@@ -58,6 +59,7 @@ function observarOpcoes(produtoId, grupoId, onSuccess, onError) {
 }
 
 async function cadastrarGrupo(produtoId, grupo) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return addDoc(gruposRef(produtoId), {
     nome: grupo.nome.trim(),
     minimo: grupo.minimo,
@@ -67,6 +69,7 @@ async function cadastrarGrupo(produtoId, grupo) {
 }
 
 async function editarGrupo(produtoId, grupoId, grupo) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return updateDoc(doc(gruposRef(produtoId), grupoId), {
     nome: grupo.nome.trim(),
     minimo: grupo.minimo,
@@ -75,12 +78,14 @@ async function editarGrupo(produtoId, grupoId, grupo) {
 }
 
 async function alterarStatusGrupo(produtoId, grupoId, ativo) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return updateDoc(doc(gruposRef(produtoId), grupoId), {
     ativo
   })
 }
 
 async function cadastrarOpcao(produtoId, grupoId, opcao) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return addDoc(opcoesRef(produtoId, grupoId), {
     nome: opcao.nome.trim(),
     precoAdicionalCentavos: opcao.precoAdicionalCentavos,
@@ -89,6 +94,7 @@ async function cadastrarOpcao(produtoId, grupoId, opcao) {
 }
 
 async function editarOpcao(produtoId, grupoId, opcaoId, opcao) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return updateDoc(
     doc(opcoesRef(produtoId, grupoId), opcaoId),
     {
@@ -104,6 +110,7 @@ async function alterarStatusOpcao(
   opcaoId,
   ativo
 ) {
+  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
   return updateDoc(
     doc(opcoesRef(produtoId, grupoId), opcaoId),
     { ativo }

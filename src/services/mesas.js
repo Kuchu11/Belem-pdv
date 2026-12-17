@@ -5,6 +5,7 @@ import {
   runTransaction
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { exigirConfirmacao } from './confirmacao'
 
 const configuracaoRef = doc(db, 'configuracoes', 'mesas')
 const mesasRef = collection(db, 'mesas')
@@ -39,6 +40,7 @@ function observarMesas(onSuccess, onError) {
 }
 
 async function salvarQuantidadeMesas(quantidade) {
+  await exigirConfirmacao('Autorize a alteração de quantidade de mesas.')
   if (
     !Number.isInteger(quantidade) ||
     quantidade < 1 ||

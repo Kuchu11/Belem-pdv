@@ -20,6 +20,7 @@ import PagePlaceholder from '../components/PagePlaceholder'
 import SystemLayout from '../components/SystemLayout'
 import useSession from '../hooks/useSession'
 import { auth } from '../services/firebase'
+import { bloquearIdentidade } from '../services/confirmacao'
 
 const destinos = {
   administrador: '/administracao',
@@ -28,6 +29,7 @@ const destinos = {
 }
 
 async function sair() {
+  bloquearIdentidade()
   try {
     await signOut(auth)
   } catch {

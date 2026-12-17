@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { exigirConfirmacao } from '../services/confirmacao'
 import {
   ArrowLeft,
   Users,
@@ -89,23 +90,34 @@ function Funcionarios({ usuario }) {
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [erroLeitura, setErroLeitura] = useState('')
+  const [tentativa, setTentativa] = useState(0)
   const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
-    return observarFuncionarios(
-      (dados) => {
+    let ativo = true
+    let parar
+    function falha() {
+      if (!ativo) return
+      setFuncionarios([])
+      setCarregando(false)
+      setErroLeitura('Confirme a identidade para consultar os funcionários.')
+    }
+    async function consultar() {
+      await exigirConfirmacao('Autorize o acesso à lista de funcionários.')
+      if (!ativo) return
+      parar = observarFuncionarios(dados => {
         setFuncionarios(dados)
         setCarregando(false)
         setErroLeitura('')
-      },
-      () => {
-        setCarregando(false)
-        setErroLeitura(
-          'Não foi possível carregar os funcionários.'
-        )
-      }
-    )
-  }, [])
+      }, falha)
+    }
+    const inicio = setTimeout(() => consultar().catch(falha), 0)
+    return () => {
+      ativo = false
+      clearTimeout(inicio)
+      parar?.()
+    }
+  }, [tentativa])
 
   const ativos = funcionarios.filter(
     (funcionario) => funcionario.ativo === true
@@ -681,6 +693,10 @@ Esta ação não poderá ser desfeita pelo PDV.`
           <div className="categorias-empty">
             <Users size={36} />
             <h3>Funcionários indisponíveis</h3>
+            <button type="button" className="categorias-primary" onClick={() => {
+              setCarregando(true)
+              setTentativa(valor => valor + 1)
+            }}>Confirmar identidade</button>
           </div>
         ) : funcionariosFiltrados.length === 0 ? (
           <div className="categorias-empty">

@@ -40,6 +40,9 @@ globalThis.simulacao = {
 }
 registerHooks({
   resolve(nome, contexto, proximo) {
+    if (nome === './confirmacao') {
+      return { url: 'data:text/javascript,export function exigirConfirmacao(){throw Error("Inesperado")}', shortCircuit: true }
+    }
     if (['./firebase', 'firebase/firestore'].includes(nome)) {
       const codigo = 'export const {' + Object.keys(globalThis.simulacao).join(',') +
         '} = globalThis.simulacao'

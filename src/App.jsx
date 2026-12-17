@@ -1,6 +1,7 @@
 import { HashRouter } from 'react-router-dom'
 import { Sun, Moon } from 'lucide-react'
 import AppRoutes from './routes/AppRoutes'
+import ConfirmarIdentidade from './components/ConfirmarIdentidade'
 import useTema from './hooks/useTema'
 import './App.css'
 
@@ -10,6 +11,7 @@ function App() {
   return (
     <HashRouter>
       <AppRoutes />
+      <ConfirmarIdentidade />
 
       <button
         type="button"
