@@ -9,12 +9,12 @@ import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.util.Base64;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -83,7 +83,8 @@ public class ImpressoraBluetoothPlugin extends Plugin {
 
     private boolean possuiPermissao() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-            || getPermissionState("bluetooth") == PermissionState.GRANTED;
+            || getContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private BluetoothAdapter obterBluetooth() {
@@ -178,12 +179,8 @@ public class ImpressoraBluetoothPlugin extends Plugin {
                 for (BluetoothDevice device : adapter.getBondedDevices()) {
                     JSObject item = new JSObject();
 
-                    item.put(
-                        "nome",
-                        device.getName() == null
-                            ? "Dispositivo Bluetooth"
-                            : device.getName()
-                    );
+                    String nome = device.getName();
+                    item.put("nome", nome == null ? "Dispositivo Bluetooth" : nome);
 
                     item.put("mac", device.getAddress());
 
@@ -195,6 +192,8 @@ public class ImpressoraBluetoothPlugin extends Plugin {
                 resultado.put("dispositivos", dispositivos);
 
                 call.resolve(resultado);
+            } catch (SecurityException erro) {
+                call.reject("Autorize o acesso aos dispositivos próximos.");
             } catch (Exception error) {
                 rejeitar(call, error);
             }
@@ -263,6 +262,10 @@ public class ImpressoraBluetoothPlugin extends Plugin {
 
                 call.resolve();
 
+            } catch (SecurityException erro) {
+                fecharSocket(novaConexao);
+                desconectarInternamente();
+                call.reject("Autorize o acesso aos dispositivos próximos.");
             } catch (Exception error) {
                 fecharSocket(novaConexao);
                 desconectarInternamente();

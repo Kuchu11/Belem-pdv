@@ -157,7 +157,7 @@ O Firestore deve estar em `127.0.0.1:8787` e o Authentication em `127.0.0.1:9099
 Com as dependências do Gradle em cache e o SDK configurado, execute na raiz em PowerShell.
 
 ```powershell
-$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:JAVA_HOME = Split-Path (Split-Path (Get-Command java.exe).Source)
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Falha no build web' }
 .\node_modules\.bin\cap.cmd copy android
@@ -189,6 +189,67 @@ A configuração privilegiada é responsabilidade do titular do projeto. Ensaiar
 5. Com a operação ainda suspensa, o responsável deve revisar e aplicar `firestore.rules` e atualizar todos os aplicativos. Validar acesso do proprietário, aceite exclusivo, troca de responsável, cancelamento, pagamento e impressão em ambiente de homologação. Reabrir a operação somente após a conferência. Em caso de inconsistência, manter a pausa e reconciliar a base antes de retomar.
 
 Para uma base nova sem pedidos, os funcionários cadastrados pelo aplicativo já recebem o contador inicial. Uma conexão funcional é necessária para transações e validações no servidor. O relatório financeiro é calculado no cliente.
+
+## Distribuição direta para Android
+
+A versão comercial inicial usa **1.0.0** e código **2**. O pacote continua sendo `com.belem.pdv`. A avaliação de sete dias é organizada pelo restaurante. O aplicativo não expira nem bloqueia a operação ao fim do período.
+
+### Preparar o release
+
+Use PowerShell na raiz, Node 26, JDK 21 para o Gradle, SDK Android 36 e Build Tools 36.0.0. O exemplo usa o JDK 21 disponível no PATH e o SDK em `ANDROID_HOME` ou `%LOCALAPPDATA%\Android\Sdk`. Para os emuladores mantenha o Java 25 em outro processo. Confira o projeto de produção autorizado em `.env.local` antes de compilar e não imprima seus valores. Confira com o responsável os perfis, o proprietário, os contadores, as regras e o provedor de senha no ambiente de destino.
+
+```powershell
+$env:JAVA_HOME = Split-Path (Split-Path (Get-Command java.exe).Source)
+& "$env:JAVA_HOME\bin\java.exe" -version
+npm.cmd run lint
+if ($LASTEXITCODE) { throw 'Falha no lint' }
+npm.cmd run build
+if ($LASTEXITCODE) { throw 'Falha no build' }
+.\node_modules\.bin\cap.cmd copy android
+if ($LASTEXITCODE) { throw 'Falha na copia' }
+Push-Location android
+try {
+  .\gradlew.bat --offline :app:assembleRelease
+  if ($LASTEXITCODE) { throw 'Falha no release' }
+} finally { Pop-Location }
+```
+
+O Gradle usa a verificação vital do release. O lint Android completo é separado e pode exigir dependências de testes adicionais no cache. O arquivo `android/app/build/outputs/apk/release/app-release-unsigned.apk` é intermediário. Não o instale nem o distribua.
+
+### Gerar a chave uma única vez
+
+Em uma janela privada do PowerShell, sem compartilhamento de tela, transcrição ou gravação, execute o comando abaixo. Revise o script antes de executá-lo. A opção `RemoteSigned` vale somente para o processo iniciado.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\AssinarAndroid.ps1 -Acao CriarChave
+```
+
+Digite uma senha forte e exclusiva somente nos prompts ocultos do `keytool`. Confirme-a quando solicitado e informe-a novamente para exportar o certificado público. O formato PKCS12 usa a mesma senha para o arquivo e a chave. O script usa o alias `pdv-belem`, RSA de 3072 bits e validade de 12.000 dias. A chave privada fica em `%USERPROFILE%\PDV-Belem-Assinatura\pdv-belem.p12`. O arquivo `pdv-belem.cer` contém apenas o certificado público.
+
+- Restrinja o acesso à pasta. Mantenha duas cópias de segurança criptografadas em locais distintos, uma delas desconectada. Guarde a senha em gerenciador separado. Verifique a restauração antes da primeira entrega.
+- Registre o SHA-256 do certificado em local independente. Preserve o original em todas as atualizações. Se perder a chave ou a senha, interrompa a distribuição e recupere o backup.
+- Não use uma chave de debug, não anexe a chave privada ao APK e nunca envie senhas ou o arquivo de assinatura pelo Git, conversa ou e-mail.
+
+### Assinar e conferir
+
+Execute localmente após cada compilação aprovada. Informe a senha apenas quando o `apksigner` solicitar. Não use senha em parâmetro, variável, arquivo do projeto ou histórico de comandos.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\AssinarAndroid.ps1 -Acao Assinar
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\AssinarAndroid.ps1 -Acao Verificar
+```
+
+O script confere pacote, versão, ausência do modo de depuração, alinhamento, assinatura v2 e correspondência do certificado. Ele só move o APK para o nome final após a verificação e não sobrescreve um APK existente. Compare o SHA-256 do certificado com o registro independente. O SHA-256 do arquivo APK identifica aquela compilação específica.
+
+Distribua somente `distribuicao/PDV-Belem-1.0.0-2.apk` após a aprovação. Confira o hash no destino. No Android, autorize a instalação pela fonte de confiança usada para abrir o arquivo e remova a autorização após a instalação. Se houver uma versão de debug assinada com outra chave, o Android pode impedir a atualização. Antes de considerar uma desinstalação, confirme a sincronização, confira a fila de impressão, desative a central e preserve dados locais necessários. Desinstalar apaga dados do aplicativo.
+
+### Atualizar e avaliar
+
+1. Para a próxima versão, mantenha o identificador e a mesma chave. Incremente `versionCode` em `android/app/build.gradle` e ajuste `versionName`, `package.json` e a versão raiz no `package-lock.json`. Por exemplo, use `1.0.1` e código `3` se o maior código já distribuído for `2`.
+2. Repita os testes, a compilação, a assinatura e a verificação. Instale sobre a versão comercial anterior em um aparelho de homologação. Confirme a preservação dos dados e permissões antes de atualizar os demais aparelhos. Guarde APK, hashes e registro de cada versão.
+3. Durante os sete dias, registre ocorrências por versão, modelo do aparelho e etapa da operação, sem dados pessoais. Avalie pedidos, mesas, pagamentos, entregas, impressão direta e central, fechamento e retorno do Android. Para corrigir uma regressão, prepare um novo APK com código superior e a mesma chave.
+
+Referências do Android Developers sobre [assinatura de aplicativos](https://developer.android.com/studio/publish/app-signing), [apksigner](https://developer.android.com/tools/apksigner) e [versionamento](https://developer.android.com/studio/publish/versioning).
 
 ---
 
