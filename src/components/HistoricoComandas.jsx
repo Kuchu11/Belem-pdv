@@ -460,7 +460,7 @@ function HistoricoComandas({ onVoltar }) {
         <button
           type="button"
           className="mesas-configurar"
-          onClick={onVoltar}
+          data-voltar="" onClick={onVoltar}
           disabled={carregando}
         >
           <ArrowLeft size={19} />

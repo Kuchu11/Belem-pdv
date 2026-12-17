@@ -188,7 +188,8 @@ function PagamentoComanda({ comanda }) {
   }
 
   return (
-    <section className="pagamento-container">
+    <section className="pagamento-container" aria-busy={processando}
+      data-alterado={Object.values(valores).some(Boolean) || !!dinheiroRecebido}>
       <header className="pagamento-header">
         <Wallet size={22} />
 

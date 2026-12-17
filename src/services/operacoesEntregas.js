@@ -1,3 +1,4 @@
+import { movimentarPendencia } from './pendenciasEntregas'
 import {
   doc,
   runTransaction,
@@ -92,6 +93,7 @@ async function atualizarEntrega(pedidoId, acao, dados = {}) {
       throw new Error('O pagamento deste pedido está indisponível.')
     }
 
+    movimentarPendencia(transaction, pedidoId, pedido.entregadorId)
     transaction.update(referencia, alteracoes)
   })
 }

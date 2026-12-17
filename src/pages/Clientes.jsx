@@ -18,6 +18,7 @@ import {
   consultarClientes,
   contarClientes,
   normalizarTelefone,
+  alterarStatusCadastro,
   buscarCliente,
   cadastrarCliente,
   editarCliente,
@@ -57,12 +58,25 @@ const enderecoVazio = {
   regiaoId: ''
 }
 
-function CadastroCliente({ telefone, encontrado, onVoltar }) {
+function CadastroCliente({ administrador, telefone, encontrado, onVoltar }) {
   const [cliente, setCliente] = useState(encontrado)
   const [nome, setNome] = useState(encontrado?.nome || '')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
+
+  async function alternarStatus() {
+    setSalvando(true)
+    setErro('')
+    try {
+      const ativo = await alterarStatusCadastro(telefone, cliente)
+      setCliente({ ...cliente, ativo })
+    } catch (erro) {
+      setErro(erro.code ? 'Não foi possível alterar o cliente.' : erro.message)
+    } finally {
+      setSalvando(false)
+    }
+  }
 
   async function salvar(event) {
     event.preventDefault()
@@ -117,6 +131,13 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
           </div>
 
           <div className="clientes-registro-acoes">
+            {cliente?.ativo === false && <strong>Cliente inativo</strong>}
+            {cliente && administrador && (
+              <button type="button" className="clientes-secundario"
+                disabled={salvando || nome.trim() !== cliente.nome} onClick={alternarStatus}>
+                {cliente.ativo === false ? 'Reativar cliente' : 'Desativar cliente'}
+              </button>
+            )}
             {cliente && (
               <button
                 type="button"
@@ -131,7 +152,7 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
 
             <button
               className="clientes-secundario"
-              onClick={onVoltar}
+              data-voltar="cliente" onClick={onVoltar}
               disabled={salvando}
             >
               Voltar aos clientes
@@ -151,7 +172,7 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
               onChange={(event) => setNome(event.target.value)}
               maxLength={120}
               required
-              disabled={salvando}
+              disabled={salvando || cliente?.ativo === false}
             />
           </label>
 
@@ -170,7 +191,7 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
           <button
             className="clientes-primario"
             disabled={
-              salvando ||
+              salvando || cliente?.ativo === false ||
               (cliente && nome.trim() === cliente.nome)
             }
           >
@@ -183,7 +204,9 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
 
       {cliente && (
         <>
-          <EnderecosCliente telefone={telefone} />
+          {cliente.ativo !== false && (
+            <EnderecosCliente administrador={administrador} telefone={telefone} />
+          )}
           <HistoricoCliente
             key={telefone}
             telefone={telefone}
@@ -194,7 +217,7 @@ function CadastroCliente({ telefone, encontrado, onVoltar }) {
   )
 }
 
-function EnderecosCliente({ telefone }) {
+function EnderecosCliente({ administrador, telefone }) {
   const [enderecos, setEnderecos] = useState([])
   const [regioes, setRegioes] = useState([])
   const [form, setForm] = useState(enderecoVazio)
@@ -529,7 +552,7 @@ function EnderecosCliente({ telefone }) {
             <button
               type="button"
               className="clientes-secundario"
-              onClick={() => setAberto(false)}
+              data-voltar="" onClick={() => setAberto(false)}
               disabled={ocupado}
             >
               <X size={18} />
@@ -569,7 +592,23 @@ function EnderecosCliente({ telefone }) {
                 <MapPin size={22} />
 
                 <div>
-                  <h3>{endereco.apelido}</h3>
+                  <h3>{endereco.apelido}{endereco.ativo === false && ' (inativo)'}</h3>
+                  {administrador && (
+                    <button type="button" className="clientes-secundario"
+                      disabled={ocupado || aberto}
+                      onClick={async () => {
+                        setSalvando(true)
+                        try {
+                          await alterarStatusCadastro(telefone, endereco)
+                        } catch (erro) {
+                          window.alert(erro.code ? 'Não foi possível alterar o endereço.' : erro.message)
+                        } finally {
+                          setSalvando(false)
+                        }
+                      }}>
+                      {endereco.ativo === false ? 'Reativar endereço' : 'Desativar endereço'}
+                    </button>
+                  )}
 
                   <p>
                     {endereco.rua}, {endereco.numero}
@@ -616,7 +655,7 @@ function EnderecosCliente({ telefone }) {
 
                 <button
                   className="clientes-secundario"
-                  disabled={ocupado}
+                  disabled={ocupado || endereco.ativo === false}
                   onClick={() => abrirFormulario(endereco)}
                   aria-label={`Editar ${endereco.apelido}`}
                 >
@@ -927,7 +966,7 @@ function ListaClientes({ onSelecionar, onNovo }) {
                   </div>
 
                   <div className="clientes-registro-info">
-                    <h3>{cliente.nome}</h3>
+                    <h3>{cliente.nome}{cliente.ativo === false && ' (inativo)'}</h3>
 
                     <p>
                       {formatarTelefone(
@@ -997,7 +1036,7 @@ function ListaClientes({ onSelecionar, onNovo }) {
   )
 }
 
-function Clientes() {
+function Clientes({ administrador }) {
   const buscandoRef = useRef(false)
 
   const [telefone, setTelefone] = useState('')
@@ -1080,6 +1119,7 @@ function Clientes() {
 
       {resultado ? (
         <CadastroCliente
+          administrador={administrador}
           key={resultado.telefone}
           telefone={resultado.telefone}
           encontrado={resultado.cliente}
@@ -1100,7 +1140,7 @@ function Clientes() {
 
             <button
               className="clientes-secundario"
-              onClick={voltar}
+              data-voltar="cliente" onClick={voltar}
               disabled={buscando}
             >
               <ArrowLeft size={18} />

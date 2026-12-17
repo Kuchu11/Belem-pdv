@@ -163,7 +163,7 @@ const [erroPedido, setErroPedido] = useState('')
       (dados) => {
         if (!ativo) return
 
-        setEnderecos(dados)
+        setEnderecos(dados.filter(endereco => endereco.ativo !== false))
         setCarregandoEnderecos(false)
         setErroEnderecos('')
       },
@@ -318,6 +318,11 @@ const [erroPedido, setErroPedido] = useState('')
       const dados = await buscarCliente(telefone)
 
       if (buscaAtual !== buscaRef.current) return
+
+      if (dados?.ativo === false) {
+        setErroCliente('Cliente inativo. Solicite a reativação ao administrador.')
+        return
+      }
 
       if (!dados) {
         setClienteNaoEncontrado(true)
@@ -577,6 +582,11 @@ const [erroPedido, setErroPedido] = useState('')
 
   setErroPedido('')
 
+  if (tipo === 'entrega' && enderecoId && !enderecos.some(item => item.id === enderecoId)) {
+    setErroPedido('Endereço indisponível. Selecione outro endereço.')
+    return
+  }
+
   if (tipo === 'entrega' && !taxaDisponivel) {
     setErroPedido('Selecione uma região de entrega válida.')
     return
@@ -670,6 +680,7 @@ const [erroPedido, setErroPedido] = useState('')
               : cliente.nome,
           telefone
         },
+        enderecoId: tipo === 'entrega' && identificado && enderecoId ? enderecoId : null,
         clienteId:
           identificado && clienteEncontrado
             ? clienteEncontrado.telefone
@@ -710,6 +721,8 @@ function fecharFinalizacao() {
 
   return (
     <dialog
+      data-alterado={tipo !== 'local' || identificado || !!enderecoId}
+      aria-busy={salvando || registrandoPedido}
       ref={dialogRef}
       className="pdv-modal finalizacao-modal"
       aria-labelledby="finalizacao-titulo"

@@ -112,7 +112,7 @@ function AberturaCaixa({ bloqueado }) {
         antes de iniciar o expediente.
       </p>
 
-      <form className="caixa-form" onSubmit={abrir}>
+      <form className="caixa-form" aria-busy={ocupado} onSubmit={abrir}>
         <label>
           Saldo inicial
 
@@ -423,7 +423,7 @@ function CaixaAberto({ caixa, bloqueado, onFechado }) {
       <section className="caixa-painel">
         <h2><PlusCircle size={22} /> Entradas e saídas</h2>
 
-        <form className="caixa-form" onSubmit={registrarManual}>
+        <form className="caixa-form" aria-busy={ocupado} onSubmit={registrarManual}>
           <div className="caixa-campos">
             <label>
               Tipo de movimentação
@@ -488,7 +488,7 @@ function CaixaAberto({ caixa, bloqueado, onFechado }) {
           que entraram ou saíram fisicamente da gaveta.
         </p>
 
-        <form className="caixa-form" onSubmit={buscarRecebimentos}>
+        <form className="caixa-form" aria-busy={ocupado} onSubmit={buscarRecebimentos}>
           <div className="caixa-campos">
             <label>
               Data inicial
@@ -643,7 +643,7 @@ function CaixaAberto({ caixa, bloqueado, onFechado }) {
           </p>
         )}
 
-        <form className="caixa-form" onSubmit={fechar}>
+        <form className="caixa-form" aria-busy={ocupado} onSubmit={fechar}>
           <label>
             Dinheiro contado
 

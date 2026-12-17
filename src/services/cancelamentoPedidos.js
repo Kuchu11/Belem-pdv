@@ -1,3 +1,4 @@
+import { movimentarPendencia } from './pendenciasEntregas'
 import {
   doc,
   runTransaction,
@@ -108,6 +109,9 @@ async function cancelarPedido(
 
     if (pedido.tipo === 'entrega' && pedido.status === 'pronto' && !pedido.entregadorId) {
       encerrarOferta(transaction, pedidoId)
+    }
+    if (pedido.tipo === 'entrega' && pedido.entregadorId) {
+      movimentarPendencia(transaction, pedidoId, pedido.entregadorId)
     }
     transaction.update(referencia, {
       status: 'cancelado',

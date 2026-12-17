@@ -165,7 +165,8 @@ function GrupoOpcoes({
         produtoId,
         grupo.id,
         opcao.id,
-        !opcao.ativo
+        !opcao.ativo,
+        opcao.nome
       )
     } catch {
       setErro('Não foi possível alterar a opção.')
@@ -566,7 +567,8 @@ function ConfiguracaoProduto({ produtoId }) {
       await alterarStatusGrupo(
         produtoId,
         grupo.id,
-        !grupo.ativo
+        !grupo.ativo,
+        grupo.nome
       )
     } catch {
       setErro('Não foi possível alterar o grupo.')

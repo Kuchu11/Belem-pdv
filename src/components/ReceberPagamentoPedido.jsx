@@ -115,7 +115,7 @@ function ReceberPagamentoPedido({
   }
 
   return (
-    <section className="receber-pagamento">
+    <section className="receber-pagamento" aria-busy={processando}>
       <header className="receber-pagamento-header">
         <h3>
           <Wallet size={20} />
@@ -124,7 +124,7 @@ function ReceberPagamentoPedido({
 
         <button
           type="button"
-          onClick={fecharFormulario}
+          data-voltar="" onClick={fecharFormulario}
           disabled={processando}
           aria-label="Fechar pagamento"
         >

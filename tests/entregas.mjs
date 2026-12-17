@@ -19,7 +19,14 @@ function runTransaction(db, executar) {
         assert.equal(alteracoes.size, 0)
         return { exists: () => dados.has(caminho), data: () => dados.get(caminho) }
       },
-      update: (ref, campos) => alteracoes.set(ref, { ...dados.get(ref), ...campos }),
+      update: (ref, campos) => {
+        const valor = { ...dados.get(ref), ...campos }
+        if (campos.entregasPendentes) {
+          valor.entregasPendentes = dados.get(ref).entregasPendentes + campos.entregasPendentes.delta
+          assert.ok(valor.entregasPendentes >= 0)
+        }
+        alteracoes.set(ref, valor)
+      },
       set: (ref, campos) => alteracoes.set(ref, campos)
     })
     alteracoes.forEach((valor, caminho) => grava(caminho, valor))
@@ -32,6 +39,7 @@ function runTransaction(db, executar) {
 globalThis.simulacao = {
   auth, db: null, doc, collection: doc, runTransaction,
   where: (...args) => args, query: (...args) => args, getDocsFromServer: () => {},
+  increment: delta => ({ delta }),
   serverTimestamp: () => tempo,
   onSnapshot: (consulta, opcoes, evento) => {
     assert.deepEqual(consulta, ['entregasDisponiveis', ['disponivel', '==', true]])
@@ -68,7 +76,7 @@ const base = {
 }
 grava('usuarios/loja', { ativo: true, perfil: 'atendente' })
 for (const nome of ['um', 'dois', 'inativo']) {
-  grava('usuarios/' + nome, { ativo: nome !== 'inativo', perfil: 'entregador', nome })
+  grava('usuarios/' + nome, { ativo: nome !== 'inativo', perfil: 'entregador', entregasPendentes: 0, nome })
 }
 grava('taxasEntrega/r', { bairros: ['Centro'] })
 grava(privado, base)

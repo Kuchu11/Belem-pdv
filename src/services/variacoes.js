@@ -6,7 +6,7 @@ import {
   onSnapshot
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { exigirConfirmacao } from './confirmacao'
+import { confirmarStatus, exigirConfirmacao } from './confirmacao'
 
 function gruposRef(produtoId) {
   return collection(db, 'produtos', produtoId, 'grupos')
@@ -77,11 +77,9 @@ async function editarGrupo(produtoId, grupoId, grupo) {
   })
 }
 
-async function alterarStatusGrupo(produtoId, grupoId, ativo) {
-  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
-  return updateDoc(doc(gruposRef(produtoId), grupoId), {
-    ativo
-  })
+async function alterarStatusGrupo(produtoId, grupoId, ativo, nome) {
+  const dados = await confirmarStatus(ativo, nome)
+  return updateDoc(doc(gruposRef(produtoId), grupoId), dados)
 }
 
 async function cadastrarOpcao(produtoId, grupoId, opcao) {
@@ -108,12 +106,12 @@ async function alterarStatusOpcao(
   produtoId,
   grupoId,
   opcaoId,
-  ativo
+  ativo, nome
 ) {
-  await exigirConfirmacao('Autorize a alteração de variações e adicionais.', 'cardapio')
+  const dados = await confirmarStatus(ativo, nome)
   return updateDoc(
     doc(opcoesRef(produtoId, grupoId), opcaoId),
-    { ativo }
+    dados
   )
 }
 

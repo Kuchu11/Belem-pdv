@@ -4,7 +4,7 @@ import { testarRegrasAdministrativas, testarSenha } from './confirmacao.mjs'
 import { initializeApp, deleteApp } from 'firebase/app'
 import {
   collection, connectFirestoreEmulator, doc, getDocFromServer, getDocsFromServer,
-  getFirestore, query, runTransaction, serverTimestamp, setDoc, updateDoc,
+  getFirestore, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc,
   where, writeBatch
 } from 'firebase/firestore'
 
@@ -50,6 +50,9 @@ const lista = db => query(collection(db, 'entregasDisponiveis'), where('disponiv
 const vinculo = (uid, autor = uid) => ({
   entregadorId: uid, entregadorNome: uid, atribuidoPor: autor, atribuidoEm: agora()
 })
+const contar = (tx, db, uid, delta, pedidoControle = id) => tx.update(doc(db, 'usuarios', uid), {
+  entregasPendentes: increment(delta), pedidoControle
+})
 const fechar = { disponivel: false }
 const emitir = (db, dados) => {
   const lote = writeBatch(db)
@@ -60,6 +63,7 @@ const emitir = (db, dados) => {
 const aceitar = (db, uid, extra = {}) => runTransaction(db, async tx => {
   const resumo = await tx.get(oferta(db))
   assert.equal(resumo.data().disponivel, true)
+  contar(tx, db, uid, 1)
   tx.update(pedido(db), { ...vinculo(uid), ...extra })
   tx.set(oferta(db), fechar)
 })
@@ -77,10 +81,10 @@ try {
   await getDocFromServer(doc(admin, 'usuarios', 'loja'))
   console.log('Pré-verificação OK. Hub local, todos os clientes em demo-belem, 127.0.0.1:8787, leitura confirmada.')
   if (process.env.SOMENTE_LEITURA === '1') process.exit(0)
-  await setDoc(doc(admin, 'usuarios', 'gerente'), { nome: 'gerente', perfil: 'administrador', ativo: true })
+  await setDoc(doc(admin, 'usuarios', 'gerente'), { nome: 'gerente', email: 'gerente@example.invalid', perfil: 'administrador', ativo: true })
   for (const nome of ['loja', 'central', 'um', 'dois', 'inativo', 'suspenso']) {
     await setDoc(doc(admin, 'usuarios', nome), {
-      nome, perfil: ['loja', 'central', 'suspenso'].includes(nome) ? 'atendente' : 'entregador',
+      nome, email: nome + '@example.invalid', entregasPendentes: 0, perfil: ['loja', 'central', 'suspenso'].includes(nome) ? 'atendente' : 'entregador',
       ativo: !['inativo', 'suspenso'].includes(nome)
     })
   }
@@ -89,7 +93,7 @@ try {
     criadoEm: agora(), statusPagamento: 'pago', clienteNome: 'Ficticio',
     clienteTelefone: '00000000000', endereco: { bairro: 'Centro', rua: 'Privada', localizacao: 'Privada' }
   }
-  await setDoc(doc(admin, 'taxasEntrega', 'norte'), { bairros: ['Centro'] })
+  await setDoc(doc(admin, 'taxasEntrega', 'norte'), { nome: 'Norte', ativo: true, taxaCentavos: 200, bairros: ['Centro'] })
   await setDoc(pedido(admin), base)
   const resumo = { disponivel: true, bairro: 'Centro', regiao: 'Norte', prontaEm: agora() }
   await negar(setDoc(oferta(loja), resumo))
@@ -137,11 +141,19 @@ try {
   await negar(getDocFromServer(pedido(substituto)))
   await negar(getDocFromServer(oferta(responsavel)))
   await negar(updateDoc(pedido(substituto), vinculo(outro)))
-  await updateDoc(pedido(loja), vinculo(outro, 'loja'))
+  await negar(updateDoc(pedido(loja), vinculo(outro, 'loja')))
+  const troca = writeBatch(loja)
+  contar(troca, loja, vencedor, -1)
+  contar(troca, loja, outro, 1)
+  troca.update(pedido(loja), vinculo(outro, 'loja'))
+  await troca.commit()
   await negar(getDocFromServer(pedido(responsavel)))
   assert.ok((await getDocFromServer(pedido(substituto))).exists())
   for (const status of ['em_entrega', 'concluido']) {
-    await updateDoc(pedido(substituto), { status, statusAlteradoPor: outro, statusAlteradoEm: agora() })
+    const passo = writeBatch(substituto)
+    if (status === 'concluido') contar(passo, substituto, outro, -1)
+    passo.update(pedido(substituto), { status, statusAlteradoPor: outro, statusAlteradoEm: agora() })
+    await passo.commit()
   }
 
   for (const cancelar of [true, false]) {
@@ -159,12 +171,102 @@ try {
     await negar(updateDoc(ref, alteracao))
     const lote = writeBatch(loja)
     lote.set(ofertaAntiga, fechar)
+    if (!cancelar) contar(lote, loja, 'um', 1, ref.id)
     lote.update(ref, alteracao)
     await lote.commit()
     await negar(getDocFromServer(doc(dois, 'entregasDisponiveis', ref.id)))
     assert.deepEqual((await getDocFromServer(ofertaAntiga)).data(), fechar)
   }
 
+  const status = (ativo, statusPor = 'gerente') => ({ ativo, statusPor, statusEm: agora() })
+  const perfil = (db, uid) => doc(db, 'usuarios', uid)
+  const modelo = (nome, funcao) => ({
+    nome, perfil: funcao, email: nome + '@example.invalid', ativo: true
+  })
+  const legado = perfil(gerente, 'legado')
+  await setDoc(perfil(admin, 'legado'), modelo('legado', 'entregador'))
+  await negar(updateDoc(legado, status(false)))
+  await negar(updateDoc(legado, { perfil: 'atendente' }))
+  await negar(updateDoc(legado, { entregasPendentes: 0 }))
+  const bloqueado = perfil(gerente, 'bloqueado-com-entrega')
+  await setDoc(perfil(admin, bloqueado.id), {
+    ...modelo('bloqueado', 'entregador'), ativo: false, entregasPendentes: 1
+  })
+  const excluir = writeBatch(gerente)
+  excluir.set(doc(gerente, 'configuracoes', 'ultimaExclusao'), { uid: bloqueado.id, em: agora() })
+  excluir.set(doc(gerente, 'exclusoesFuncionarios', bloqueado.id), { por: 'gerente', em: agora() })
+  excluir.delete(bloqueado)
+  await negar(excluir.commit())
+  await negar(updateDoc(perfil(gerente, 'um'), { entregasPendentes: 0, pedidoControle: id }))
+  await negar(updateDoc(perfil(gerente, 'um'), { perfil: 'atendente' }))
+  await negar(updateDoc(perfil(gerente, 'um'), status(false)))
+
+  for (const manual of [false, true]) {
+    const uid = manual ? 'manual' : 'aceite'
+    const motorista = conectar(uid)
+    const alvo = perfil(gerente, uid)
+    await setDoc(alvo, { ...modelo(uid, 'entregador'), entregasPendentes: 0 })
+    const ref = doc(collection(loja, 'pedidos'))
+    const publica = db => doc(db, 'entregasDisponiveis', ref.id)
+    await setDoc(doc(admin, 'pedidos', ref.id), { ...base, status: 'pronto' })
+    await setDoc(publica(admin), resumo)
+    const db = manual ? loja : motorista
+    const vincular = () => runTransaction(db, async tx => {
+      await tx.get(publica(db))
+      await tx.get(perfil(db, uid))
+      tx.set(publica(db), fechar)
+      contar(tx, db, uid, 1, ref.id)
+      tx.update(doc(db, 'pedidos', ref.id), vinculo(uid, manual ? 'loja' : uid))
+    })
+    const disputa = await Promise.allSettled([vincular(), updateDoc(alvo, status(false))])
+    const funcionario = (await getDocFromServer(alvo)).data()
+    const atribuido = (await getDocFromServer(ref)).data().entregadorId === uid
+    assert.equal(funcionario.entregasPendentes, Number(atribuido))
+    assert.equal((await getDocFromServer(publica(loja))).data().disponivel, !atribuido)
+    assert.ok(!atribuido || funcionario.ativo)
+    assert.ok(disputa.filter(x => x.status === 'fulfilled').length <= 1)
+    for (const resultado of disputa) {
+      if (resultado.status === 'rejected') {
+        assert.ok(['permission-denied', 'aborted'].includes(resultado.reason.code))
+      }
+    }
+    if (!funcionario.ativo) {
+      await assert.rejects(vincular(), { code: 'permission-denied' })
+      await updateDoc(alvo, status(true))
+    }
+    if (!atribuido) await vincular()
+    await negar(updateDoc(alvo, status(false)))
+    await negar(updateDoc(alvo, { perfil: 'atendente' }))
+    const avancar = etapa => ({ status: etapa, statusAlteradoPor: 'gerente', statusAlteradoEm: agora() })
+    const pedidoGerente = doc(gerente, 'pedidos', ref.id)
+    await updateDoc(pedidoGerente, avancar('em_entrega'))
+    await negar(updateDoc(pedidoGerente, avancar('concluido')))
+    const finalizar = writeBatch(gerente)
+    contar(finalizar, gerente, uid, -1, ref.id)
+    finalizar.update(pedidoGerente, avancar('concluido'))
+    await finalizar.commit()
+    assert.equal((await getDocFromServer(alvo)).data().entregasPendentes, 0)
+    await updateDoc(alvo, status(false))
+  }
+  console.log('Concorrência com desativação, recuperação e perfis antigos OK')
+
+  const dono = conectar('dono')
+  const principal = perfil(gerente, 'dono')
+  await setDoc(principal, modelo('dono', 'administrador'))
+  await negar(updateDoc(principal, status(false)))
+  await negar(setDoc(doc(gerente, 'configuracoes', 'proprietario'), { uid: 'gerente' }))
+  await setDoc(doc(admin, 'configuracoes', 'proprietario'), { uid: 'dono' })
+  await negar(updateDoc(principal, { perfil: 'atendente' }))
+  await negar(updateDoc(principal, status(false)))
+  const outroAdmin = perfil(dono, 'gerente')
+  const dupla = await Promise.allSettled([
+    updateDoc(principal, status(false)), updateDoc(outroAdmin, status(false, 'dono'))
+  ])
+  assert.equal(dupla[0].status, 'rejected')
+  assert.equal((await getDocFromServer(perfil(dono, 'dono'))).data().ativo, true)
+  if (dupla[1].status === 'rejected') await updateDoc(outroAdmin, status(false, 'dono'))
+  await updateDoc(outroAdmin, status(true, 'dono'))
+  console.log('Proprietário e concorrência administrativa OK')
   console.log('Entregas OK.', bloqueios, 'negações esperadas')
   const bloqueiosEntregas = bloqueios
   const config = db => doc(db, 'configuracoes', 'impressao')

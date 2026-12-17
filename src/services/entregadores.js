@@ -1,3 +1,4 @@
+import { movimentarPendencia } from './pendenciasEntregas'
 import {
   collection,
   query,
@@ -67,6 +68,10 @@ async function vincularEntregador(
       )
     }
 
+    if (pedido.entregadorId === entregadorId) {
+      throw new Error('Este entregador já é o responsável pelo pedido.')
+    }
+
     if (
       (pedido.entregadorId || '') !== entregadorAnterior
     ) {
@@ -84,11 +89,13 @@ async function vincularEntregador(
     if (
       !entregadorSnapshot.exists() ||
       entregador.perfil !== 'entregador' ||
-      entregador.ativo !== true
+      entregador.ativo !== true ||
+      !Number.isSafeInteger(entregador.entregasPendentes)
     ) {
       throw new Error('Entregador indisponível.')
     }
 
+    movimentarPendencia(transaction, pedidoId, pedido.entregadorId, entregadorId)
     if (!pedido.entregadorId) encerrarOferta(transaction, pedidoId)
     transaction.update(pedidoRef, {
       entregadorId,

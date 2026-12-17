@@ -217,7 +217,7 @@ function AcoesPedido({ pedido, bloqueado = false }) {
   const Icon = icones[proxima.status]
 
   return (
-    <div className="acoes-pedido">
+    <div className="acoes-pedido" aria-busy={processando}>
       {pagamentoPendente && (
         <div className="acoes-pedido-aviso">
           <Wallet size={20} />

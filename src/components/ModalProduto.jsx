@@ -135,6 +135,7 @@ function ModalProduto({ produto, onFechar, onAdicionar }) {
 
   return (
     <dialog
+      data-alterado={quantidade !== 1 || Object.keys(selecoes).length > 0 || !!observacao}
       ref={dialogRef}
       className="pdv-modal"
       aria-labelledby="pdv-modal-titulo"

@@ -1,3 +1,4 @@
+import { confirmarStatus } from './confirmacao'
 import {
   addDoc,
   collection,
@@ -271,4 +272,15 @@ export {
   cadastrarEndereco,
   editarEndereco,
   observarEnderecos
+}
+
+export async function alterarStatusCadastro(telefone, registro) {
+  const endereco = registro.apelido != null
+  const referencia = endereco
+    ? doc(enderecosRef(telefone), registro.id)
+    : clienteRef(telefone)
+  const nome = endereco ? 'endereço ' + registro.apelido : 'cliente ' + registro.nome
+  const dados = await confirmarStatus(registro.ativo === false, nome)
+  await updateDoc(referencia, { ...dados, atualizadoEm: serverTimestamp() })
+  return dados.ativo
 }

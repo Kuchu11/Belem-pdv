@@ -9,12 +9,9 @@ import {
   collection,
   doc,
   onSnapshot,
+  serverTimestamp,
   runTransaction,
-  getDocFromServer,
-  updateDoc,
-  getDocsFromServer,
-  query,
-  where
+  getDocFromServer
 } from 'firebase/firestore'
 import { auth, db, firebaseConfig } from './firebase'
 import { exigirConfirmacao } from './confirmacao'
@@ -164,6 +161,7 @@ async function cadastrarFuncionario(dados) {
         nome,
         email,
         perfil,
+        entregasPendentes: 0,
         ativo: true
       })
     })
@@ -209,11 +207,22 @@ async function editarFuncionario(id, dados) {
       )
     }
 
+    if (perfil !== atual.perfil) verificarPendencias(atual)
     transaction.update(referencia, {
+      ...(perfil === 'entregador' && atual.perfil !== perfil ? { entregasPendentes: 0 } : {}),
       nome,
       perfil
     })
   })
+}
+
+function verificarPendencias(funcionario) {
+  if (funcionario.perfil === 'entregador' && funcionario.entregasPendentes == null) {
+    throw new Error('Inicialize o controle de entregas deste funcionário antes de continuar.')
+  }
+  if (funcionario.entregasPendentes) {
+    throw new Error('Resolva as entregas pendentes deste funcionário antes de continuar.')
+  }
 }
 
 async function alterarStatusFuncionario(id, ativo) {
@@ -231,8 +240,16 @@ async function alterarStatusFuncionario(id, ativo) {
     throw new Error('Situação inválida.')
   }
 
-  await updateDoc(doc(funcionariosRef, id), {
-    ativo
+  const referencia = doc(funcionariosRef, id)
+  await runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(referencia)
+    if (!snapshot.exists()) throw new Error('Funcionário não encontrado.')
+    if (!ativo) verificarPendencias(snapshot.data())
+    transaction.update(referencia, {
+      ativo,
+      statusPor: administrador.uid,
+      statusEm: serverTimestamp()
+    })
   })
 }
 
@@ -274,29 +291,6 @@ async function excluirFuncionario(id) {
     )
   }
 
-  const pedidos = await getDocsFromServer(
-    query(
-      collection(db, 'pedidos'),
-      where('entregadorId', '==', id)
-    )
-  )
-
-  const possuiPendencias = pedidos.docs.some(
-    (documento) => {
-      const pedido = documento.data()
-
-      return !['concluido', 'cancelado'].includes(
-        pedido.status
-      )
-    }
-  )
-
-  if (possuiPendencias) {
-    throw new Error(
-      'Este funcionário possui entregas pendentes. Resolva as entregas antes de excluir.'
-    )
-  }
-
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(referencia)
 
@@ -310,6 +304,13 @@ async function excluirFuncionario(id) {
       )
     }
 
+    verificarPendencias(snapshot.data())
+    transaction.set(doc(db, 'configuracoes', 'ultimaExclusao'), {
+      uid: id, em: serverTimestamp()
+    })
+    transaction.set(doc(db, 'exclusoesFuncionarios', id), {
+      por: administrador.uid, em: serverTimestamp()
+    })
     transaction.delete(referencia)
   })
 }

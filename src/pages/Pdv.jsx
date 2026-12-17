@@ -333,7 +333,7 @@ function PdvCatalogo({ comanda = null }) {
   }
 
   return (
-    <main className="pdv-page">
+    <main className="pdv-page" aria-busy={registrando}>
       <section className="pdv-catalogo">
         {pedidoImpressao && !modoComanda && (
   <section className="impressao-venda-finalizada">
@@ -609,7 +609,7 @@ function PdvCatalogo({ comanda = null }) {
           </div>
         )}
 
-        <div className="pdv-carrinho-itens">
+        <div className="pdv-carrinho-itens" data-pedido={carrinho.length > 0}>
           {carrinho.length === 0 ? (
             <div className="pdv-carrinho-vazio">
               <ShoppingCart size={48} />

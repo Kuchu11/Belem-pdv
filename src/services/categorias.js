@@ -6,7 +6,7 @@ import {
   onSnapshot
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { exigirConfirmacao } from './confirmacao'
+import { confirmarStatus, exigirConfirmacao } from './confirmacao'
 
 const categoriasRef = collection(db, 'categorias')
 
@@ -44,11 +44,9 @@ async function editarCategoria(id, nome) {
   })
 }
 
-async function alterarStatusCategoria(id, ativo) {
-  await exigirConfirmacao('Autorize a alteração de categorias.', 'cardapio')
-  return updateDoc(doc(db, 'categorias', id), {
-    ativo
-  })
+async function alterarStatusCategoria(id, ativo, nome) {
+  const dados = await confirmarStatus(ativo, nome)
+  return updateDoc(doc(db, 'categorias', id), dados)
 }
 
 export {

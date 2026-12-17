@@ -6,7 +6,7 @@ import {
   onSnapshot
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { exigirConfirmacao } from './confirmacao'
+import { confirmarStatus, exigirConfirmacao } from './confirmacao'
 
 const taxasRef = collection(db, 'taxasEntrega')
 
@@ -119,11 +119,9 @@ async function editarTaxaEntrega(id, taxa) {
   return updateDoc(doc(taxasRef, id), dados)
 }
 
-async function alterarStatusTaxaEntrega(id, ativo) {
-  await exigirConfirmacao('Autorize a alteração de taxas de entrega.', 'taxas')
-  return updateDoc(doc(taxasRef, id), {
-    ativo
-  })
+async function alterarStatusTaxaEntrega(id, ativo, nome) {
+  const dados = await confirmarStatus(ativo, nome)
+  return updateDoc(doc(taxasRef, id), dados)
 }
 
 export {

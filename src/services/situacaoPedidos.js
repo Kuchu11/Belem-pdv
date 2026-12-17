@@ -1,3 +1,4 @@
+import { movimentarPendencia } from './pendenciasEntregas'
 import {
   doc,
   runTransaction,
@@ -135,6 +136,9 @@ async function avancarSituacaoPedido(
       statusAlteradoEm: serverTimestamp()
     }
     await publicarEntrega(transaction, pedidoId, { ...pedido, ...alteracoes })
+    if (proxima.status === 'concluido' && pedido.tipo === 'entrega') {
+      movimentarPendencia(transaction, pedidoId, pedido.entregadorId)
+    }
     transaction.update(referencia, alteracoes)
 
     return proxima.status

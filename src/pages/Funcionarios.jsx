@@ -735,6 +735,14 @@ Esta ação não poderá ser desfeita pelo PDV.`
                       funcionario.perfil}
                   </span>
 
+                  {funcionario.perfil === 'entregador' && (
+                    <span>
+                      {Number.isInteger(funcionario.entregasPendentes)
+                        ? 'Entregas pendentes: ' + funcionario.entregasPendentes
+                        : 'Controle de entregas não inicializado'}
+                    </span>
+                  )}
+
                   <span className={
                     funcionario.ativo
                       ? 'categorias-verde'

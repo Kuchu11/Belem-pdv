@@ -1,3 +1,4 @@
+import { movimentarPendencia } from './pendenciasEntregas'
 import {
   collection, doc, onSnapshot, query, runTransaction, serverTimestamp, where
 } from 'firebase/firestore'
@@ -71,6 +72,10 @@ export async function aceitarEntrega(id) {
       throw new Error('Acesso indisponível.')
     }
 
+    if (!Number.isSafeInteger(perfil.entregasPendentes)) {
+      throw new Error('Solicite a inicialização do controle de entregas ao administrador.')
+    }
+    movimentarPendencia(tx, id, null, uid)
     // O entregador só poderá ler o pedido após a confirmação da atribuição.
     tx.update(doc(db, 'pedidos', id), {
       entregadorId: uid,

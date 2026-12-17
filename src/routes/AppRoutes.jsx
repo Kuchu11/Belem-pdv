@@ -1,3 +1,4 @@
+import useVoltarAndroid from '../hooks/useVoltarAndroid'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { LockKeyhole } from 'lucide-react'
 import Administracao from '../pages/Administracao'
@@ -61,6 +62,7 @@ function AreaInicial({
 
 function AppRoutes() {
   const session = useSession()
+  useVoltarAndroid(destinos[session.usuario?.perfil] ?? '/login')
 
   if (session.status === 'loading') {
     return (
@@ -138,7 +140,7 @@ function AppRoutes() {
 
         <Route path="/pedidos" element={<Pedidos />} />
 
-        <Route path="/clientes" element={<Clientes />} />
+        <Route path="/clientes" element={<Clientes administrador={administrador} />} />
 
         <Route
           path="/caixa"

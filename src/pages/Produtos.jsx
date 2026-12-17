@@ -223,7 +223,8 @@ function Produtos() {
     try {
       await alterarStatusProduto(
         produto.id,
-        !produto.ativo
+        !produto.ativo,
+        produto.nome
       )
     } catch {
       setErro('Não foi possível alterar a disponibilidade.')

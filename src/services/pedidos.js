@@ -417,6 +417,9 @@ async function registrarPedido(pedidoId, dados) {
         throw new Error('Cliente não encontrado.')
       }
 
+      if (clienteSnapshot.data().ativo === false) {
+        throw new Error('Cliente inativo. Pesquise novamente antes de finalizar.')
+      }
       clienteNome = clienteSnapshot.data().nome
     }
 
@@ -477,6 +480,17 @@ async function registrarPedido(pedidoId, dados) {
         )
       }
 
+      if (dados.enderecoId) {
+        if (!clienteId || !validarId(dados.enderecoId)) throw new Error('Endereço inválido.')
+        const salvo = (await transaction.get(
+          doc(db, 'clientes', clienteId, 'enderecos', dados.enderecoId)
+        )).data()
+        if (!salvo || salvo.ativo === false ||
+          Object.keys(endereco).some(campo => (salvo[campo] ?? '') !== endereco[campo])) {
+          throw new Error('Endereço alterado ou inativo. Selecione o endereço novamente.')
+        }
+      }
+
       regiaoId = regiaoSnapshot.id
       regiaoNome = regiao.nome
       taxaEntregaCentavos = regiao.taxaCentavos
@@ -528,6 +542,7 @@ async function registrarPedido(pedidoId, dados) {
       clienteNome,
       clienteTelefone,
       endereco,
+      ...(endereco && dados.enderecoId ? { enderecoId: dados.enderecoId } : {}),
       regiaoId,
       regiaoNome,
       itens,

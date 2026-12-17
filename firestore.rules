@@ -49,10 +49,30 @@ service cloud.firestore {
         && resource.data.status in ['pronto', 'em_entrega', 'concluido'];
     }
 
+    function statusValido() {
+      let dados = request.resource.data;
+      let campos = ['ativo', 'statusPor', 'statusEm'];
+      return resource == null
+        ? !dados.keys().hasAny(['statusPor', 'statusEm'])
+        : !dados.diff(resource.data).affectedKeys().hasAny(campos)
+          || (dados.ativo is bool && dados.ativo != resource.data.get('ativo', true)
+            && dados.statusPor == request.auth.uid && dados.statusEm == request.time
+            && administradorRecente());
+    }
+
+    function cadastroValido() {
+      let dados = request.resource.data;
+      return resource == null
+        ? !dados.keys().hasAny(['ativo', 'statusPor', 'statusEm'])
+        : statusValido() && (resource.data.get('ativo', true) == true
+          || dados.ativo == true);
+    }
+
     function categoriaValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'ativo', 'statusPor', 'statusEm'])
+        && statusValido()
         && dados.nome is string && dados.nome.size() > 0
         && dados.nome.size() <= 80 && dados.ativo is bool;
     }
@@ -60,7 +80,8 @@ service cloud.firestore {
     function produtoValido() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'categoriaId', 'precoCentavos', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'categoriaId', 'precoCentavos', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'categoriaId', 'precoCentavos', 'ativo', 'statusPor', 'statusEm'])
+        && statusValido()
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 120
         && dados.categoriaId is string
         && dados.categoriaId.matches('^[a-zA-Z0-9_-]+$')
@@ -72,7 +93,8 @@ service cloud.firestore {
     function grupoValido() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'minimo', 'maximo', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'minimo', 'maximo', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'minimo', 'maximo', 'ativo', 'statusPor', 'statusEm'])
+        && statusValido()
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 80
         && dados.minimo is int && dados.maximo is int
         && dados.minimo >= 0 && dados.maximo >= 1 && dados.maximo <= 20
@@ -82,7 +104,8 @@ service cloud.firestore {
     function opcaoValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'precoAdicionalCentavos', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'precoAdicionalCentavos', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'precoAdicionalCentavos', 'ativo', 'statusPor', 'statusEm'])
+        && statusValido()
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 120
         && dados.precoAdicionalCentavos is int && dados.precoAdicionalCentavos >= 0
         && dados.precoAdicionalCentavos <= 9999999 && dados.ativo is bool;
@@ -91,7 +114,8 @@ service cloud.firestore {
     function taxaEntregaValida() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['nome', 'taxaCentavos', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'taxaCentavos', 'ativo', 'bairros'])
+        && dados.keys().hasOnly(['nome', 'taxaCentavos', 'ativo', 'bairros', 'statusPor', 'statusEm'])
+        && statusValido()
         && dados.get('bairros', []) is list
         && dados.get('bairros', []).size() <= 30
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 100
@@ -215,6 +239,18 @@ service cloud.firestore {
         && mesaDepois.comandaId == null;
     }
 
+    function itemDisponivel(item) {
+      let produto = getAfter(/databases/$(database)/documents/produtos/$(item.produtoId)).data;
+      return item.produtoId.matches('^[a-zA-Z0-9_-]+$')
+        && produto.ativo == true
+        && getAfter(/databases/$(database)/documents/categorias/$(produto.categoriaId)).data.ativo == true;
+    }
+
+    // Reserva leituras para perfil, cliente, endereço, taxa e vínculos de comanda.
+    function verificarInicioCatalogo(itens) {
+      return itemDisponivel(itens[0]) && (itens.size() < 2 || itemDisponivel(itens[1]));
+    }
+
     function lancamentoDadosValidos(dados) {
       return dados.keys().hasAll(['itens', 'totalItens', 'totalCentavos', 'criadoPor', 'criadoEm'])
         && dados.keys().hasOnly(['itens', 'totalItens', 'totalCentavos', 'criadoPor', 'criadoEm'])
@@ -237,7 +273,7 @@ service cloud.firestore {
       let antes = get(/databases/$(database)/documents/comandas/$(comandaId)).data;
       let depois = getAfter(/databases/$(database)/documents/comandas/$(comandaId)).data;
       let mesa = get(/databases/$(database)/documents/mesas/$(antes.mesaId)).data;
-      return lancamentoDadosValidos(dados) && mesa.status == 'ocupada'
+      return lancamentoDadosValidos(dados) && verificarInicioCatalogo(dados.itens) && mesa.status == 'ocupada'
         && mesa.comandaId == comandaId && depois.ultimoLancamentoId == lancamentoId
         && incrementoComandaValido(antes, depois, dados);
     }
@@ -330,7 +366,8 @@ service cloud.firestore {
       let dados = request.resource.data;
       return telefone.matches('^[1-9][0-9]{9,10}$')
         && dados.keys().hasAll(['nome', 'telefone', 'criadoEm', 'atualizadoEm'])
-        && dados.keys().hasOnly(['nome', 'telefone', 'criadoEm', 'atualizadoEm'])
+        && dados.keys().hasOnly(['nome', 'telefone', 'criadoEm', 'atualizadoEm', 'ativo', 'statusPor', 'statusEm'])
+        && cadastroValido()
         && dados.telefone == telefone
         && dados.nome is string && dados.nome.size() > 0 && dados.nome.size() <= 120
         && dados.criadoEm is timestamp && dados.atualizadoEm == request.time;
@@ -353,7 +390,8 @@ service cloud.firestore {
     function enderecoClienteValido() {
       let dados = request.resource.data;
       return dados.keys().hasAll(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm'])
-        && dados.keys().hasOnly(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm', 'localizacao'])
+        && dados.keys().hasOnly(['apelido', 'rua', 'numero', 'bairro', 'complemento', 'referencia', 'cep', 'regiaoId', 'criadoEm', 'atualizadoEm', 'localizacao', 'ativo', 'statusPor', 'statusEm'])
+        && cadastroValido()
         && localizacaoValida(dados.get('localizacao', ''))
         && textoEnderecoValido(dados.apelido, 40) && dados.apelido.size() > 0
         && textoEnderecoValido(dados.rua, 150) && dados.rua.size() > 0
@@ -446,6 +484,16 @@ service cloud.firestore {
       );
     }
 
+    function enderecoSelecionadoValido(dados) {
+      let salvo = getAfter(/databases/$(database)/documents/clientes/$(dados.clienteId)/enderecos/$(dados.enderecoId)).data;
+      let e = dados.endereco;
+      return salvo.get('ativo', true) == true
+        && e.cep == salvo.cep && e.rua == salvo.rua && e.numero == salvo.numero
+        && e.bairro == salvo.bairro && e.complemento == salvo.complemento
+        && e.referencia == salvo.referencia
+        && e.get('localizacao', '') == salvo.get('localizacao', '');
+    }
+
     function clientePedidoValido(dados) {
       return dados.clienteNome is string
         && dados.clienteNome.size() > 0 && dados.clienteNome.size() <= 120
@@ -457,7 +505,7 @@ service cloud.firestore {
             dados.clienteId is string
             && dados.clienteId.matches('^[1-9][0-9]{9,10}$')
             && dados.clienteId == dados.clienteTelefone
-            && exists(/databases/$(database)/documents/clientes/$(dados.clienteId))
+            && getAfter(/databases/$(database)/documents/clientes/$(dados.clienteId)).data.get('ativo', true) == true
           )
         );
     }
@@ -474,7 +522,9 @@ service cloud.firestore {
       ];
 
       return pedidoId.matches('^[a-zA-Z0-9]{20}$')
-        && dados.keys().hasAll(campos) && dados.keys().hasOnly(campos)
+        && dados.keys().hasAll(campos) && dados.keys().hasOnly(campos.concat(['enderecoId']))
+        && (!('enderecoId' in dados) || (dados.tipo == 'entrega' && dados.clienteId != null
+          && dados.enderecoId.matches('^[a-zA-Z0-9_-]+$') && enderecoSelecionadoValido(dados)))
         && dados.tipo in ['local', 'retirada', 'entrega']
         && dados.status == 'recebido'
         && dados.criadoPor == request.auth.uid && dados.criadoEm == request.time
@@ -484,6 +534,7 @@ service cloud.firestore {
         && valorMonetarioValido(dados.taxaEntregaCentavos)
         && valorMonetarioValido(dados.totalCentavos)
         && dados.totalCentavos == dados.subtotalCentavos + dados.taxaEntregaCentavos
+        && verificarInicioCatalogo(dados.itens)
         && clientePedidoValido(dados)
         && entregaPedidoValida(dados)
         && pagamentoInicialPedidoValido(dados);
@@ -826,12 +877,12 @@ service cloud.firestore {
         allow read: if atendimento();
 
         allow create: if atendimento()
-          && exists(/databases/$(database)/documents/clientes/$(telefone))
+          && getAfter(/databases/$(database)/documents/clientes/$(telefone)).data.get('ativo', true) == true
           && enderecoClienteValido()
           && request.resource.data.criadoEm == request.time;
 
         allow update: if atendimento()
-          && exists(/databases/$(database)/documents/clientes/$(telefone))
+          && getAfter(/databases/$(database)/documents/clientes/$(telefone)).data.get('ativo', true) == true
           && enderecoClienteValido()
           && request.resource.data.criadoEm == resource.data.criadoEm;
 
@@ -843,7 +894,8 @@ service cloud.firestore {
       let dados = request.resource.data;
 
       return dados.keys().hasAll(['nome', 'email', 'perfil', 'ativo'])
-        && dados.keys().hasOnly(['nome', 'email', 'perfil', 'ativo'])
+        && dados.keys().hasOnly(['nome', 'email', 'perfil', 'ativo', 'statusPor', 'statusEm', 'entregasPendentes', 'pedidoControle'])
+        && statusValido()
         && dados.nome is string
         && dados.nome.size() > 0
         && dados.nome.size() <= 120
@@ -853,6 +905,65 @@ service cloud.firestore {
         && dados.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
         && dados.perfil in ['administrador', 'atendente', 'entregador']
         && dados.ativo is bool;
+    }
+
+    function proprietarioProtegido(uid) {
+      let dono = get(/databases/$(database)/documents/configuracoes/proprietario).data.uid;
+      let perfil = getAfter(/databases/$(database)/documents/usuarios/$(dono)).data;
+      return dono != uid && perfil.ativo == true && perfil.perfil == 'administrador';
+    }
+
+    function semPendencias() {
+      return resource.data.get('entregasPendentes', resource.data.perfil == 'entregador' ? -1 : 0) == 0;
+    }
+
+    function edicaoSegura(uid) {
+      let antes = resource.data;
+      let dados = request.resource.data;
+      let mudaFuncao = antes.perfil != dados.perfil;
+      let restringe = mudaFuncao || (antes.ativo && !dados.ativo);
+      return (!restringe || (semPendencias()
+          && (antes.perfil != 'administrador' || proprietarioProtegido(uid))))
+        && !dados.diff(antes).affectedKeys().hasAny(['pedidoControle'])
+        && (!dados.diff(antes).affectedKeys().hasAny(['entregasPendentes'])
+          || (mudaFuncao && dados.perfil == 'entregador' && dados.entregasPendentes == 0))
+        && (!mudaFuncao || dados.perfil != 'entregador' || dados.entregasPendentes == 0);
+    }
+
+    function pendentePara(pedido, uid) {
+      return pedido.tipo == 'entrega' && pedido.status in ['pronto', 'em_entrega']
+        && pedido.get('entregadorId', '') == uid;
+    }
+
+    function movimentoValido(uid, id) {
+      let caminho = /databases/$(database)/documents/pedidos/$(id);
+      let antes = pendentePara(get(caminho).data, uid);
+      let depois = pendentePara(getAfter(caminho).data, uid);
+      return antes != depois
+        && resource.data.entregasPendentes is int
+        && resource.data.entregasPendentes >= 0
+        && request.resource.data.entregasPendentes is int
+        && request.resource.data.entregasPendentes >= 0
+        && request.resource.data.entregasPendentes == resource.data.entregasPendentes + (depois ? 1 : -1);
+    }
+
+    function contadorAlterado(uid, id, delta) {
+      let caminho = /databases/$(database)/documents/usuarios/$(uid);
+      let depois = getAfter(caminho).data;
+      return depois.pedidoControle == id
+        && depois.entregasPendentes == get(caminho).data.entregasPendentes + delta;
+    }
+
+    function liberarEntrega(id) {
+      let pedido = resource.data;
+      return pedido.tipo != 'entrega' || pedido.get('entregadorId', '') in ['', null]
+        || contadorAlterado(pedido.entregadorId, id, -1);
+    }
+
+    function transferirEntrega(id) {
+      let novo = request.resource.data.entregadorId;
+      return novo != resource.data.get('entregadorId', '')
+        && contadorAlterado(novo, id, 1) && liberarEntrega(id);
     }
 
     match /usuarios/{uid} {
@@ -867,10 +978,20 @@ service cloud.firestore {
       allow create: if administradorRecente()
         && uid != request.auth.uid
         && funcionarioValido()
+        && !('pedidoControle' in request.resource.data)
+        && request.resource.data.get('entregasPendentes', 0) == 0
+        && (request.resource.data.perfil != 'entregador' || request.resource.data.entregasPendentes == 0)
         && request.resource.data.ativo == true;
+
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['entregasPendentes', 'pedidoControle'])
+        && (atendimento() || (entregadorAutenticado() && request.auth.uid == uid))
+        && request.resource.data.pedidoControle.matches('^[a-zA-Z0-9]{20}$')
+        && movimentoValido(uid, request.resource.data.pedidoControle);
 
       allow update: if administradorRecente()
         && funcionarioValido()
+        && edicaoSegura(uid)
         && request.resource.data.email == resource.data.email
         && (
           uid != request.auth.uid
@@ -882,7 +1003,30 @@ service cloud.firestore {
 
       allow delete: if administradorRecente()
         && uid != request.auth.uid
-        && resource.data.ativo == false;
+        && resource.data.ativo == false
+        && semPendencias()
+        && (resource.data.perfil != 'administrador' || proprietarioProtegido(uid))
+        && getAfter(/databases/$(database)/documents/configuracoes/ultimaExclusao).data.uid == uid
+        && getAfter(/databases/$(database)/documents/configuracoes/ultimaExclusao).data.em == request.time
+        && getAfter(/databases/$(database)/documents/exclusoesFuncionarios/$(uid)).data.em == request.time;
+    }
+
+    match /configuracoes/ultimaExclusao {
+      allow create, update: if administradorRecente()
+        && request.resource.data.keys().hasOnly(['uid', 'em'])
+        && request.resource.data.uid is string
+        && request.resource.data.em == request.time
+        && exists(/databases/$(database)/documents/usuarios/$(request.resource.data.uid))
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(request.resource.data.uid));
+    }
+
+    match /exclusoesFuncionarios/{uid} {
+      allow create, update: if administradorRecente()
+        && request.resource.data.keys().hasOnly(['por', 'em'])
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.em == request.time
+        && exists(/databases/$(database)/documents/usuarios/$(uid))
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(uid));
     }
 
     match /categorias/{id} {
@@ -1042,19 +1186,20 @@ service cloud.firestore {
       allow read: if leituraEntregaValida();
       allow create: if atendimento() && pedidoValido(pedidoId);
       allow update: if atendimento() && alteracaoSituacaoPedidoValida()
+        && (request.resource.data.status != 'concluido' || liberarEntrega(pedidoId))
         && (!entregaLivre(request.resource.data) || ofertaApos(pedidoId, true));
       allow update: if atendimento() && recebimentoPedidoValido();
-      allow update: if atendimento() && cancelamentoPedidoValido()
+      allow update: if atendimento() && cancelamentoPedidoValido() && liberarEntrega(pedidoId)
         && (!entregaLivre(resource.data) || ofertaApos(pedidoId, false));
-      allow update: if atendimento() && vinculacaoEntregadorValida()
+      allow update: if atendimento() && vinculacaoEntregadorValida() && transferirEntrega(pedidoId)
         && (!entregaLivre(resource.data) || ofertaApos(pedidoId, false));
       allow update: if entregadorAutenticado() && entregaLivre(resource.data)
         && request.resource.data.entregadorId == request.auth.uid
-        && vinculacaoEntregadorValida()
+        && vinculacaoEntregadorValida() && transferirEntrega(pedidoId)
         && get(/databases/$(database)/documents/entregasDisponiveis/$(pedidoId)).data.disponivel == true
         && ofertaApos(pedidoId, false);
       allow update: if entregadorAutenticado() && inicioEntregaValido();
-      allow update: if entregadorAutenticado() && conclusaoEntregaValida();
+      allow update: if entregadorAutenticado() && conclusaoEntregaValida() && liberarEntrega(pedidoId);
       allow delete: if false;
     }
 

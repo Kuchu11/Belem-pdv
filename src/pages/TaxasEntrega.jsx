@@ -212,7 +212,8 @@ function TaxasEntrega() {
     try {
       await alterarStatusTaxaEntrega(
         taxa.id,
-        !taxa.ativo
+        !taxa.ativo,
+        taxa.nome
       )
     } catch {
       setErro('Não foi possível alterar a disponibilidade.')

@@ -40,7 +40,7 @@ function EntregasDisponiveis() {
   }
 
   return (
-    <section className="entregas-secao ofertas-entregas" aria-labelledby="ofertas-titulo">
+    <section className="entregas-secao ofertas-entregas" aria-busy={Boolean(aceitando)} aria-labelledby="ofertas-titulo">
       <div className="entregas-secao-heading">
         <PackageCheck size={22} aria-hidden="true" />
         <h3 id="ofertas-titulo">Entregas disponíveis</h3>

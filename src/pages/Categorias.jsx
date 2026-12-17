@@ -125,7 +125,8 @@ function Categorias() {
     try {
       await alterarStatusCategoria(
         categoria.id,
-        !categoria.ativo
+        !categoria.ativo,
+        categoria.nome
       )
     } catch {
       setErro('Não foi possível alterar a situação da categoria.')

@@ -128,7 +128,7 @@ function AcoesEntrega({ pedido }) {
   }
 
   return (
-    <div className="acoes-entrega">
+    <div className="acoes-entrega" aria-busy={processando}>
       {localizacao && (
         <a
           className="acoes-entrega-maps"

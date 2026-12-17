@@ -20,7 +20,7 @@ async function importarServicos(conexoes) {
       assert.ok(Object.hasOwn(conexoes, uid))
       if (nome === './confirmacao') {
         assert.ok(['loja', 'gerente'].includes(uid))
-        const codigo = 'export async function exigirConfirmacao() { if ("' + uid +
+        const codigo = 'export function confirmarStatus() { throw Error("Status inesperado") } export async function exigirConfirmacao() { if ("' + uid +
           '" !== "gerente") throw Error("Confirmação inesperada") }'
         return { url: 'data:text/javascript,' + encodeURIComponent(codigo), shortCircuit: true }
       }
@@ -83,13 +83,57 @@ export async function regressao({ loja, gerente, um, suspenso, negar }) {
   })
   const carrinho = [{ produtoId: 'pizza', nome: 'Pizza', quantidade: 1,
     precoBaseCentavos: 1000, precoUnitarioCentavos: 1000, opcoes: [] }]
-  const criar = (tipo, antecipado = false) => s.pedidos.registrarPedido(s.pedidos.criarIdPedido(), {
+  const criar = (tipo, antecipado = false, extras = {}) => s.pedidos.registrarPedido(s.pedidos.criarIdPedido(), {
     tipo, carrinho, cliente, clienteId: telefone, subtotalCentavos: 1000,
     regiaoId: 'norte', taxaEntregaCentavos: tipo === 'entrega' ? 200 : 0,
     totalCentavos: tipo === 'entrega' ? 1200 : 1000,
     momentoPagamento: antecipado ? 'antecipado' : 'recebimento',
-    valoresPagamento: antecipado ? { dinheiro: '10', dinheiroRecebido: '20' } : {}
+    valoresPagamento: antecipado ? { dinheiro: '10', dinheiroRecebido: '20' } : {}, ...extras
   })
+  const salvo = { ...cliente, numero: '11' }
+  const selecionado = { cliente: salvo, enderecoId: endereco.id }
+  const historico = await criar('entrega', false, selecionado)
+  const originalSalvo = await ler('pedidos', historico)
+  assert.equal(originalSalvo.enderecoId, endereco.id)
+  const direto = dados => setDoc(doc(collection(loja, 'pedidos')), {
+    ...originalSalvo, ...dados, criadoEm: serverTimestamp()
+  })
+  await setDoc(doc(gerente, 'categorias', 'outra'), { nome: 'Outra', ativo: true })
+  const segundo = doc(gerente, 'produtos', 'outro')
+  await setDoc(segundo, {
+    nome: 'Outro', ativo: true, categoriaId: 'outra', precoCentavos: 1000
+  })
+  const item = { ...carrinho[0], produtoId: 'outro', nome: 'Outro' }
+  const lista = Array.from({ length: 30 }, (_, i) => i % 2 ? item : carrinho[0])
+  const grande = await criar('entrega', false, {
+    ...selecionado, carrinho: lista, subtotalCentavos: 30000, totalCentavos: 30200
+  })
+  const vendaGrande = await ler('pedidos', grande)
+  assert.equal(vendaGrande.itens.length, 30)
+  await updateDoc(segundo, { ativo: false, statusPor: 'gerente', statusEm: serverTimestamp() })
+  await negar(direto(vendaGrande))
+  await s.cancelar.cancelarPedido(grande, 'recebido', 'pendente', 'Teste de catálogo')
+  await negar(direto({ endereco: { ...originalSalvo.endereco, numero: '99' } }))
+  await assert.rejects(criar('entrega', false, { ...selecionado, cliente }), /Endereço/)
+  for (const caminho of [
+    ['produtos', 'pizza'], ['categorias', 'cat'],
+    ['clientes', telefone, 'enderecos', endereco.id], ['clientes', telefone]
+  ]) {
+    const alterar = ativo => updateDoc(doc(gerente, ...caminho), {
+      ativo, statusPor: 'gerente', statusEm: serverTimestamp(),
+      ...(caminho[0] === 'clientes' ? { atualizadoEm: serverTimestamp() } : {})
+    })
+    await alterar(false)
+    await negar(direto({}))
+    await assert.rejects(criar('entrega', false, selecionado), /inativo|alterado|indisponível/)
+    assert.deepEqual(await ler('pedidos', historico), originalSalvo)
+    await alterar(true)
+  }
+  const avulso = await criar('local', false, { clienteId: null, cliente: { nome: 'Balcão' } })
+  assert.equal((await ler('pedidos', avulso)).clienteId, null)
+  await s.cancelar.cancelarPedido(avulso, 'recebido', 'pendente', 'Teste avulso')
+  await s.cancelar.cancelarPedido(historico, 'recebido', 'pendente', 'Teste de endereço')
+  console.log('Status, endereço salvo, avulso e histórico OK')
   const avancar = s.situacao.avancarSituacaoPedido
   async function preparar(id) {
     await avancar(id, 'recebido')
@@ -124,6 +168,28 @@ export async function regressao({ loja, gerente, um, suspenso, negar }) {
   assert.equal((await ler('pedidos', local)).statusPagamento, 'estornado')
   console.log('Pedidos, pagamento misto, troco, antecipação e estorno OK')
 
+  const pendentes = async uid => (await ler('usuarios', uid)).entregasPendentes
+  const inicial = await pendentes('um')
+  const doSegundo = await pendentes('dois')
+  const dupla = await Promise.all([criar('entrega'), criar('entrega')])
+  await Promise.all(dupla.map(preparar))
+  await Promise.all(dupla.map(id => s.atribuir.vincularEntregador(id, 'um')))
+  assert.equal(await pendentes('um'), inicial + 2)
+  await s.atribuir.vincularEntregador(dupla[0], 'dois', 'um')
+  assert.equal(await pendentes('um'), inicial + 1)
+  assert.equal(await pendentes('dois'), doSegundo + 1)
+  await Promise.all(dupla.map(id => s.cancelar.cancelarPedido(id, 'pronto', 'pendente', 'Teste de baixa')))
+  assert.equal(await pendentes('um'), inicial)
+  assert.equal(await pendentes('dois'), doSegundo)
+  const rota = await criar('entrega')
+  await preparar(rota)
+  await s.atribuir.vincularEntregador(rota, 'um')
+  await avancar(rota, 'pronto')
+  await assert.rejects(s.atribuir.vincularEntregador(rota, 'dois', 'um'), /prontos/)
+  await s.receber.registrarRecebimentoPedido(rota, 1200, { pix: '12' })
+  await avancar(rota, 'em_entrega')
+  assert.equal(await pendentes('um'), inicial)
+  console.log('Contadores simultâneos, transferência, baixas e conclusão pelo atendimento OK')
   const entrega = await criar('entrega')
   await preparar(entrega)
   assert.equal((await ler('entregasDisponiveis', entrega)).bairro, 'Centro')
@@ -136,6 +202,7 @@ export async function regressao({ loja, gerente, um, suspenso, negar }) {
     totalEsperado: 1200, pagamentoEsperado: 'pendente', valores: { dinheiro: '12', dinheiroRecebido: '15' }
   })
   assert.equal((await ler('pedidos', entrega)).pagoPor, 'um')
+  assert.equal(await pendentes('um'), inicial)
   const manual = await criar('entrega')
   await preparar(manual)
   await s.atribuir.vincularEntregador(manual, 'um')

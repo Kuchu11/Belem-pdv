@@ -1,5 +1,5 @@
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
-import { doc, getDocFromServer } from 'firebase/firestore'
+import { doc, getDocFromServer, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from './firebase'
 
 const ouvintes = new Set()
@@ -71,4 +71,11 @@ export async function validarSenha(solicitacao, senha) {
   if (grupo) autorizacao = { usuario, grupo, limite, prazo: inicio + 295000 }
   publicar(null)
   solicitacao.resolver()
+}
+
+export async function confirmarStatus(ativo, nome) {
+  const usuario = auth.currentUser
+  await exigirConfirmacao((ativo ? 'Reativar ' : 'Desativar ') + nome + '? O histórico será preservado.')
+  if (!usuario || usuario !== auth.currentUser) throw new Error('Sessão alterada.')
+  return { ativo, statusPor: usuario.uid, statusEm: serverTimestamp() }
 }

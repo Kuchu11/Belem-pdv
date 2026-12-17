@@ -122,7 +122,7 @@ function SelecionarEntregador({
   }
 
   return (
-    <section className="selecionar-entregador">
+    <section className="selecionar-entregador" aria-busy={salvando}>
       <h3>
         <Bike size={20} />
         Responsável pela entrega
@@ -232,7 +232,7 @@ function SelecionarEntregador({
           <button
             type="button"
             className="entregador-selecionar-botao"
-            onClick={fecharFormulario}
+            data-voltar="" onClick={fecharFormulario}
           >
             <X size={18} />
             Voltar

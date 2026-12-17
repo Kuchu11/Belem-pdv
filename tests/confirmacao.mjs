@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth'
 import {
   collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
-  getDocsFromServer, getFirestore, serverTimestamp, setDoc, updateDoc
+  getDocsFromServer, getFirestore, serverTimestamp, setDoc, updateDoc, writeBatch
 } from 'firebase/firestore'
 
 export async function testarRegrasAdministrativas({
@@ -21,6 +21,41 @@ export async function testarRegrasAdministrativas({
   await setDoc(doc(admin, 'usuarios', 'bloqueado'), {
     nome: 'Teste', ativo: false, perfil: 'administrador'
   })
+  const status = ativo => ({ ativo, statusPor: 'gerente', statusEm: serverTimestamp() })
+  const proprio = doc(gerente, 'usuarios', 'gerente')
+  await negar(updateDoc(proprio, status(false)))
+  await negar(updateDoc(proprio, { perfil: 'atendente' }))
+  await negar(deleteDoc(proprio))
+  const cliente = db => doc(db, 'clientes', '11999999999')
+  const endereco = db => doc(cliente(db), 'enderecos', 'teste')
+  const tempos = { criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }
+  await setDoc(cliente(loja), { nome: 'Teste', telefone: cliente(loja).id, ...tempos })
+  await setDoc(endereco(loja), {
+    apelido: 'Teste', rua: 'Rua', numero: '1', bairro: 'Teste', complemento: '',
+    referencia: '', cep: '', regiaoId: '', ...tempos
+  })
+  const alterar = (ref, ativo, uid = 'gerente') => updateDoc(ref, {
+    ...status(ativo), statusPor: uid, atualizadoEm: serverTimestamp()
+  })
+  for (const db of [antigo, loja, conectar('dois', 'motorista-status')]) {
+    const uid = db === loja ? 'loja' : db === antigo ? 'gerente' : 'dois'
+    await negar(alterar(cliente(db), false, uid))
+    await negar(alterar(endereco(db), false, uid))
+  }
+  await negar(updateDoc(cliente(gerente), { ativo: false, atualizadoEm: serverTimestamp() }))
+  await negar(updateDoc(cliente(gerente), {
+    ...status(false), statusEm: new Date(0), atualizadoEm: serverTimestamp()
+  }))
+  await negar(alterar(cliente(gerente), false, 'loja'))
+  await alterar(endereco(gerente), false)
+  await negar(alterar(endereco(loja), true, 'loja'))
+  await alterar(cliente(gerente), false)
+  await negar(alterar(endereco(gerente), true))
+  await negar(deleteDoc(cliente(gerente)))
+  await negar(deleteDoc(endereco(gerente)))
+  await alterar(cliente(gerente), true)
+  await alterar(endereco(gerente), true)
+  await updateDoc(cliente(loja), { nome: 'Teste 2', atualizadoEm: serverTimestamp() })
   const categoria = db => doc(db, 'categorias', 'cat')
   for (const db of [antigo, futuro, desativado, loja]) {
     await negar(updateDoc(categoria(db), { ativo: false }))
@@ -45,7 +80,13 @@ export async function testarRegrasAdministrativas({
   await setDoc(opcao(gerente), adicional)
   await negar(updateDoc(opcao(antigo), { precoAdicionalCentavos: 0 }))
   await updateDoc(opcao(gerente), { precoAdicionalCentavos: 200 })
-  await updateDoc(doc(gerente, 'produtos', 'pizza'), { precoCentavos: 1200, ativo: false })
+  await updateDoc(opcao(gerente), status(false))
+  await updateDoc(grupo(gerente), status(false))
+  await negar(deleteDoc(grupo(gerente)))
+  await negar(deleteDoc(opcao(gerente)))
+  await updateDoc(grupo(gerente), status(true))
+  await updateDoc(opcao(gerente), status(true))
+  await updateDoc(doc(gerente, 'produtos', 'pizza'), { precoCentavos: 1200, ...status(false) })
   await updateDoc(doc(gerente, 'taxasEntrega', 'norte'), { taxaCentavos: 300 })
   await updateDoc(doc(gerente, 'configuracoes', 'mesas'), { quantidade: 8 })
   const perfil = db => doc(db, 'usuarios', 'teste-perfil')
@@ -54,10 +95,26 @@ export async function testarRegrasAdministrativas({
   await setDoc(perfil(gerente), funcionario)
   await negar(updateDoc(perfil(antigo), { perfil: 'administrador' }))
   await negar(updateDoc(perfil(antigo), { ativo: false }))
-  await updateDoc(perfil(gerente), { perfil: 'entregador' })
-  await updateDoc(perfil(gerente), { ativo: false })
+  await updateDoc(perfil(gerente), { perfil: 'entregador', entregasPendentes: 0 })
+  await updateDoc(perfil(gerente), status(false))
   await negar(deleteDoc(perfil(antigo)))
-  await deleteDoc(perfil(gerente))
+  await negar(deleteDoc(perfil(gerente)))
+  const segundo = doc(gerente, 'usuarios', 'outro-perfil')
+  await setDoc(segundo, funcionario)
+  await updateDoc(segundo, status(false))
+  const marcador = doc(gerente, 'configuracoes', 'ultimaExclusao')
+  const massa = writeBatch(gerente)
+  massa.set(marcador, { uid: segundo.id, em: serverTimestamp() })
+  for (const ref of [perfil(gerente), segundo]) {
+    massa.set(doc(gerente, 'exclusoesFuncionarios', ref.id), { por: 'gerente', em: serverTimestamp() })
+    massa.delete(ref)
+  }
+  await negar(massa.commit())
+  const lote = writeBatch(gerente)
+  lote.set(marcador, { uid: perfil(gerente).id, em: serverTimestamp() })
+  lote.set(doc(gerente, 'exclusoesFuncionarios', 'teste-perfil'), { por: 'gerente', em: serverTimestamp() })
+  lote.delete(perfil(gerente))
+  await lote.commit()
   const pago = doc(collection(admin, 'pedidos'))
   await setDoc(pago, {
     tipo: 'local', status: 'recebido', statusPagamento: 'pago', totalCentavos: 1000,
@@ -70,10 +127,10 @@ export async function testarRegrasAdministrativas({
   await updateDoc(doc(gerente, 'pedidos', pago.id), estorno)
   const instante = Math.floor(Date.now() / 1000) - 296
   const limite = conectar('gerente', 'limite', instante)
-  await updateDoc(categoria(limite), { ativo: false })
+  await updateDoc(categoria(limite), status(false))
   await esperar(Math.max(0, (instante + 300) * 1000 - Date.now() + 100))
-  await negar(updateDoc(categoria(limite), { ativo: true }))
-  await updateDoc(categoria(gerente), { ativo: true })
+  await negar(updateDoc(categoria(limite), status(true)))
+  await updateDoc(categoria(gerente), status(true))
   console.log('Perfis, chamadas diretas, estorno e expiração pelo relógio do servidor OK')
 }
 
@@ -121,6 +178,13 @@ export async function testarSenha(admin) {
     await categorias.editarCategoria(categoria.id, 'Editada')
     assert.equal((await getDocFromServer(categoria)).data().nome, 'Editada')
     assert.equal(servico.obterConfirmacao(), null)
+    const individual = categorias.alterarStatusCategoria(categoria.id, false, 'Editada')
+    assert.match(servico.obterConfirmacao().acao, /Editada/)
+    servico.cancelarConfirmacao()
+    await assert.rejects(individual)
+    const renovar = categorias.editarCategoria(categoria.id, 'Editada')
+    await servico.validarSenha(servico.obterConfirmacao(), senha)
+    await renovar
     const relogio = Date.now
     try {
       Date.now = () => relogio() + 300000
