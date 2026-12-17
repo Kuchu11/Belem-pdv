@@ -24,8 +24,8 @@
   font-size: 19px;
 }
 
-.administracao-topo strong svg {
-  color: var(--color-primary);
+.administracao-logo {
+  width: clamp(48px, 7vw, 64px);
 }
 
 .administracao-topo button,

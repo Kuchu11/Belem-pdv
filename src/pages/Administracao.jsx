@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import {
   ArrowRight, Banknote, ChartColumn, ChevronRight, ContactRound,
   CookingPot, LayoutGrid, LogOut, MapPin, Monitor, Printer,
-  ReceiptText, Tags, UserRoundCog, Utensils
+  ReceiptText, Tags, UserRoundCog
 } from 'lucide-react'
+import LogoBelem from '../components/LogoBelem'
 import './Administracao.css'
 
 const secoes = [
@@ -44,7 +45,7 @@ function Administracao({ usuario, onLogout }) {
   return (
     <main className="administracao">
       <div className="administracao-topo">
-        <strong><Utensils aria-hidden="true" /> PDV Belém</strong>
+        <strong><LogoBelem className="administracao-logo" /> PDV Belém</strong>
         <button type="button" onClick={onLogout}>
           <LogOut size={18} aria-hidden="true" /> Sair da conta
         </button>

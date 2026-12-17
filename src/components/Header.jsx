@@ -1,7 +1,6 @@
 import { observarImpressora, estadoLocal } from '../services/impressora'
 import { useRef, useSyncExternalStore } from 'react'
 import {
-  Flame,
   LayoutGrid,
   Armchair,
   ClipboardList,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react'
 import { NavLink, Link } from 'react-router-dom'
 import useTema from '../hooks/useTema'
+import LogoBelem from './LogoBelem'
 import './Header.css'
 
 const navigation = [
@@ -64,9 +64,7 @@ function Header({ usuario, onLogout, central }) {
   return (
     <header className="system-header">
       <div className="header-brand">
-        <div className="header-logo">
-          <Flame size={24} />
-        </div>
+        <LogoBelem className="header-logo" />
 
         <div className="header-brand-text">
           <strong>PDV Belém</strong>

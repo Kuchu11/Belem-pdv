@@ -69,6 +69,10 @@ body {
   min-height: 100dvh;
 }
 
+body:has(.login-page, .administracao) {
+  min-width: 0;
+}
+
 button,
 input,
 select,
@@ -106,6 +110,14 @@ textarea {
 :root[data-theme='light'] select,
 :root[data-theme='light'] textarea {
   color-scheme: light;
+}
+
+.logo-belem {
+  display: block;
+  height: auto;
+  flex-shrink: 0;
+  /* O centro do selo não coincide com o centro do PNG original. */
+  clip-path: circle(49% at 51% 50.7%);
 }
 
 ::selection {

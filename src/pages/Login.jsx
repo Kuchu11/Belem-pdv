@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Flame, Mail, LockKeyhole, Eye, EyeOff, LogIn } from 'lucide-react'
+import { Mail, LockKeyhole, Eye, EyeOff, LogIn } from 'lucide-react'
 import { signInWithEmailAndPassword } from 'firebase/auth'
 import { auth } from '../services/firebase'
+import LogoBelem from '../components/LogoBelem'
 import './Login.css'
 
 function Login() {
@@ -37,9 +38,7 @@ function Login() {
     <main className="login-page">
       <section className="login-container">
         <div className="login-brand">
-          <div className="login-logo">
-            <Flame size={38} />
-          </div>
+          <LogoBelem className="login-logo" />
 
           <h1>PDV Belém</h1>
           <p>Churrascaria e Pizzaria Belém</p>

@@ -20,15 +20,7 @@
 }
 
 .header-logo {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-primary);
-  color: #ffffff;
-  border-radius: var(--border-radius);
+  width: 54px;
 }
 
 .header-brand-text {
@@ -162,8 +154,7 @@
   }
 
   .header-logo {
-    width: 36px;
-    height: 36px;
+    width: 46px;
   }
 
   .header-brand-text strong {

@@ -15,13 +15,13 @@ Firebase Authentication, Cloud Firestore e Capacitor Android com impressão Blue
 - Não execute git add, commit ou push. Não instale dependências sem autorização.
 - Execute npm run lint e npm run build após alterações. Relate arquivos, resultados, limitações e comandos Git com caminhos explícitos para revisão.
 
-## Melhorias pendentes de aprovação final
+## Melhorias do projeto
 
 1. Painel administrativo responsivo com cartões Lucide por seção, destaque para o PDV e acesso restrito a administradores.
 2. Indicador no cabeçalho sincronizado com a conexão Bluetooth real.
 3. Central de impressão Firestore com aplicativo aberto, fila, reserva transacional, prevenção de duplicidade, estados, falhas e reimpressão.
 4. Aceite transacional de entregas prontas sem responsável. Preservar atribuição manual e proteger dados privados nas regras até a atribuição.
-5. Ícones Android, favicon e logo oficial quando fornecida.
+5. Marca oficial no Android, na abertura, no favicon e nas telas de login, administração, PDV e entregas.
 6. Nos comprovantes ao consumidor, inclusive prévias e reimpressões, omitir o telefone do cliente e preservar o endereço necessário à entrega. Centralizar nome, rua, bairro e cidade do estabelecimento em 48 colunas e indicar SEM VALOR FISCAL.
 
 Decisão de 16/12/2026 para a cozinha. Preservar conteúdo e formatação originais de pedidos e lançamentos de comanda, incluindo identificação e observações operacionais originais. Não aplicar a esses documentos o cabeçalho do consumidor nem o filtro de observações dos recibos.
@@ -29,7 +29,7 @@ Decisão de 16/12/2026 para a cozinha. Preservar conteúdo e formatação origin
 ## Situação em 16/12/2026
 
 - Melhorias 6 e 1 aprovadas. O painel administrativo e os geradores originais da cozinha devem ser preservados.
-- Melhorias 2 e 3 aprovadas para desenvolvimento local. A melhoria 4 foi autorizada para validação local. Regras testadas no emulador, uso comercial pendente de testes físicos e revisão. Não iniciar a identidade visual sem autorização.
+- As melhorias 1, 2, 3, 4 e 6 foram concluídas, testadas e registradas no GitHub pelo responsável. Preservar esses fluxos. A homologação física continua separada dos testes do emulador.
 - O cabeçalho acompanha o Bluetooth por eventos e ao retornar ao aplicativo. Mantenha o envio direto disponível mesmo sem central.
 - A central requer Android em primeiro plano, Bluetooth conectado e funcionário ativo de atendimento ou administração. Para fechamento de caixa, solicitante e central precisam de perfil administrador.
 - A central usa um identificador e uma chave aleatória por instalação, sem copiar o MAC para a fila. Nunca exponha a chave. Desative a central antes de limpar dados, trocar de conta ou de aparelho.
@@ -37,6 +37,14 @@ Decisão de 16/12/2026 para a cozinha. Preservar conteúdo e formatação origin
 - A fila guarda referências e metadados. O ID usa SHA-256 da origem e da prévia. Regerar pelo mesmo serviço e conferir o ID antes de imprimir. Não salvar texto, telefone, endereço ou bytes na fila.
 - Processamento sequencial com reserva transacional. Pendências com cinco minutos expiram em erro. Reservas abandonadas por dois minutos passam a incerto ao serem revistas pela central. Nunca reenviar automaticamente. Apenas o solicitante pode pedir nova via remota após conferir o papel.
 - Execute node tests/filaImpressao.mjs para a simulação local com Node 26. Ela não valida as regras reais nem a impressora. Teste as regras em emulador e o fluxo físico em dois aparelhos antes do uso comercial. A publicação é exclusiva do responsável pelo projeto.
+
+## Identidade visual Android
+
+- Distribuição comercial nesta fase exclusivamente por aplicativo Android. Manter React, Vite e Capacitor, o nome PDV Belém e o identificador com.belem.pdv. Não publicar um site.
+- Preservar public/logo-belem.png como original (462 × 460). O componente LogoBelem e a máscara circular em src/index.css exibem a área do selo com as cores e proporções originais.
+- Para regenerar o favicon e os recursos Android, executar java '-Djava.awt.headless=true' scripts/GerarIcones.java na raiz com o JDK disponível. Se a arte mudar, conferir o enquadramento no script e no CSS.
+- Usar cinco densidades de mdpi a xxxhdpi, com selo de 64 dp na camada de 108 dp dos ícones adaptativos. A abertura usa um único PNG transparente em drawable-nodpi e cores de fundo conforme o modo do Android. Não reintroduzir bitmaps de abertura por orientação.
+- A identidade aguarda revisão. Não gerar o APK definitivo nem iniciar o manual sem autorização.
 
 ## Aceite de entregas
 

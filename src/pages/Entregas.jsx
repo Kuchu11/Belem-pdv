@@ -10,6 +10,7 @@ import {
 import MinhasEntregas from '../components/MinhasEntregas'
 import EntregasDisponiveis from '../components/EntregasDisponiveis'
 import HistoricoEntregas from '../components/HistoricoEntregas'
+import LogoBelem from '../components/LogoBelem'
 import './Entregas.css'
 
 function Entregas({ usuario, onLogout }) {
@@ -38,9 +39,7 @@ function Entregas({ usuario, onLogout }) {
     <div className="entregas-layout">
       <header className="entregas-header">
         <div className="entregas-identidade">
-          <div className="entregas-logo">
-            <Bike size={26} />
-          </div>
+          <LogoBelem className="entregas-logo" />
 
           <div>
             <h1>PDV Belém</h1>
