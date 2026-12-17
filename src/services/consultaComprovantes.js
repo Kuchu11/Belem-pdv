@@ -169,10 +169,35 @@ async function consultarComprovanteCaixa(caixaId) {
   )
 }
 
+const geradores = {
+  pedido: consultarComprovantePedido,
+  cozinha: consultarPedidoCozinha,
+  comanda: consultarComprovanteComanda,
+  lancamento: consultarLancamentoCozinha,
+  caixa: consultarComprovanteCaixa
+}
+
+export function consultarOrigem({ tipo, origem, lancamento }) {
+  return geradores[tipo](origem, lancamento)
+}
+
+function preparar(tipo) {
+  return async (origem, lancamento = '') => {
+    const fonte = { tipo, origem, lancamento }
+    return { fonte, texto: await consultarOrigem(fonte) }
+  }
+}
+
+const pedido = preparar('pedido')
+const cozinha = preparar('cozinha')
+const comanda = preparar('comanda')
+const lancamento = preparar('lancamento')
+const caixa = preparar('caixa')
+
 export {
-  consultarComprovantePedido,
-  consultarPedidoCozinha,
-  consultarComprovanteComanda,
-  consultarLancamentoCozinha,
-  consultarComprovanteCaixa
+  pedido as consultarComprovantePedido,
+  cozinha as consultarPedidoCozinha,
+  comanda as consultarComprovanteComanda,
+  lancamento as consultarLancamentoCozinha,
+  caixa as consultarComprovanteCaixa
 }

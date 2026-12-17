@@ -1,4 +1,5 @@
 import ImpressaoPedido from '../components/ImpressaoPedido'
+import { sincronizarEntregasExistentes } from '../services/entregasDisponiveis'
 import { useEffect, useState } from 'react'
 import {
   ClipboardList,
@@ -457,6 +458,7 @@ function PedidoCard({ pedido, bloqueado }) {
 }
 
 function ListaPedidos({ historico }) {
+  const [falhaOfertas, setFalhaOfertas] = useState(false)
   const [pedidos, setPedidos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
@@ -472,8 +474,15 @@ function ListaPedidos({ historico }) {
   const [filtroPagamento, setFiltroPagamento] = useState('todos')
 
   useEffect(() => {
-    return observarPedidos(
+    let sincronizar = !historico
+    const parar = observarPedidos(
       (dados, cache, mais) => {
+        if (sincronizar && !cache) {
+          sincronizar = false
+          sincronizarEntregasExistentes(dados)
+            .then(() => setFalhaOfertas(false))
+            .catch(() => setFalhaOfertas(true))
+        }
         setPedidos(dados)
         setDadosEmCache(cache)
         setPossuiMais(mais)
@@ -496,6 +505,7 @@ function ListaPedidos({ historico }) {
       },
       { historico, quantidade }
     )
+    return parar
   }, [historico, quantidade, tentativa])
 
   const termo = normalizarBusca(busca)
@@ -629,6 +639,14 @@ function ListaPedidos({ historico }) {
         </span>
       )}
 
+      {falhaOfertas && !historico && (
+        <div className="pedidos-erro" role="alert">
+          Não foi possível sincronizar as entregas anteriores.
+          <button type="button" className="pedidos-carregar-mais" onClick={tentarNovamente}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
       {!carregando && !erro && (
         <div className="pedidos-indicadores">
           {indicadores.map((indicador) => (

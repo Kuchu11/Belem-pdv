@@ -6,6 +6,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.util.Base64;
 
@@ -50,6 +53,33 @@ public class ImpressoraBluetoothPlugin extends Plugin {
 
     private BluetoothSocket socket;
     private String enderecoConectado = "";
+
+    private final BroadcastReceiver eventos = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            boolean desligando = BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())
+                && intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON;
+            executor.execute(() -> {
+                if (desligando || (device != null && socket != null
+                    && device.equals(socket.getRemoteDevice()))) {
+                    desconectarInternamente();
+                }
+                notifyListeners("estadoAlterado", new JSObject());
+            });
+        }
+    };
+
+    @Override
+    public void load() {
+        IntentFilter filtro = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+        filtro.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getContext().registerReceiver(eventos, filtro, Context.RECEIVER_EXPORTED);
+        } else {
+            getContext().registerReceiver(eventos, filtro);
+        }
+    }
 
     private boolean possuiPermissao() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
@@ -248,12 +278,20 @@ public class ImpressoraBluetoothPlugin extends Plugin {
     @PluginMethod
     public void estado(PluginCall call) {
         executor.execute(() -> {
+            boolean disponivel;
+            try {
+                disponivel = possuiPermissao() && obterBluetooth().isEnabled();
+            } catch (RuntimeException erro) {
+                disponivel = false;
+            }
+            if (!disponivel) desconectarInternamente();
             boolean conectado =
                 socket != null && socket.isConnected();
 
             JSObject resultado = new JSObject();
 
             resultado.put("conectado", conectado);
+            resultado.put("disponivel", disponivel);
 
             resultado.put(
                 "mac",
@@ -331,6 +369,7 @@ public class ImpressoraBluetoothPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        getContext().unregisterReceiver(eventos);
         executor.execute(this::desconectarInternamente);
         executor.shutdown();
         temporizador.shutdownNow();

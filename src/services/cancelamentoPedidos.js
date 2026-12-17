@@ -4,6 +4,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { encerrarOferta } from './entregasDisponiveis'
 
 const situacoesCancelaveis = [
   'recebido',
@@ -101,6 +102,9 @@ async function cancelarPedido(
       )
     }
 
+    if (pedido.tipo === 'entrega' && pedido.status === 'pronto' && !pedido.entregadorId) {
+      encerrarOferta(transaction, pedidoId)
+    }
     transaction.update(referencia, {
       status: 'cancelado',
       statusPagamento: pago ? 'estornado' : 'cancelado',

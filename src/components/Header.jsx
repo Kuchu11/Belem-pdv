@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { observarImpressora, estadoLocal } from '../services/impressora'
+import { useRef, useSyncExternalStore } from 'react'
 import {
   Flame,
   LayoutGrid,
@@ -37,7 +38,8 @@ const perfis = {
   entregador: 'Entregador'
 }
 
-function Header({ usuario, onLogout }) {
+function Header({ usuario, onLogout, central }) {
+  const local = useSyncExternalStore(observarImpressora, estadoLocal)
   const menuRef = useRef(null)
   const primeiroNome = usuario.nome.split(' ')[0]
 
@@ -158,15 +160,13 @@ function Header({ usuario, onLogout }) {
           </div>
         </details>
 
-        <div className="header-printer">
+        <Link to="/configuracoes" className="header-printer" title={local}>
           <Printer size={16} />
-
-          <span className="desktop-label">
-            Impressora não configurada
+          <span aria-live="polite">
+            <span className={local === 'Conectada' ? 'printer-ok' : ''}>{local}</span>
+            {central}
           </span>
-
-          <span className="mobile-label">BT —</span>
-        </div>
+        </Link>
       </div>
     </header>
   )

@@ -11,7 +11,7 @@ function ImprimirComprovante({
 }) {
   const processandoRef = useRef(false)
 
-  const [texto, setTexto] = useState(null)
+  const [previa, setPrevia] = useState(null)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -27,13 +27,12 @@ function ImprimirComprovante({
       const resultado = await gerar()
 
       if (
-        typeof resultado !== 'string' ||
-        !resultado.trim()
+        !resultado?.texto?.trim()
       ) {
         throw new Error('Comprovante indisponível.')
       }
 
-      setTexto(resultado)
+      setPrevia(resultado)
     } catch (error) {
       setErro(
         error.message ||
@@ -67,11 +66,12 @@ function ImprimirComprovante({
         </p>
       )}
 
-      {texto !== null && (
+      {previa && (
         <ModalComprovante
           titulo={titulo}
-          texto={texto}
-          onFechar={() => setTexto(null)}
+          texto={previa.texto}
+          fonte={previa.fonte}
+          onFechar={() => setPrevia(null)}
         />
       )}
     </div>

@@ -1,4 +1,8 @@
-import { useRef, useState } from 'react'
+import { onSnapshot } from 'firebase/firestore'
+import { referenciaImpressao, solicitar } from '../services/filaImpressao'
+import { useCentral } from '../hooks/useCentral'
+import { auth } from '../services/firebase'
+import { useEffect, useRef, useState } from 'react'
 import {
   Printer,
   X,
@@ -13,9 +17,18 @@ import {
 } from '../services/impressora'
 import './ModalComprovante.css'
 
+const estados = {
+  pendente: 'Na fila. Aguarde o processamento.',
+  processando: 'A central está processando. Não repita o envio.',
+  enviado: 'Dados enviados. Confira o papel.',
+  erro: 'Falha antes do envio ou pedido alterado. Reabra a prévia.',
+  incerto: 'Resultado incerto. Confira o papel antes de reimprimir.'
+}
+
 function ModalComprovante({
   titulo = 'Comprovante',
   texto,
+  fonte,
   onFechar
 }) {
   const imprimindoRef = useRef(false)
@@ -26,8 +39,36 @@ function ModalComprovante({
 
   const disponivel = bluetoothDisponivel()
 
-  async function imprimir() {
-    if (imprimindoRef.current || !disponivel) return
+  const central = useCentral()
+  const [fila, setFila] = useState(null)
+  const pedido = fila?.pedido
+  const aguardando = ['pendente', 'processando'].includes(pedido?.estado)
+  const outroSolicitante = pedido && pedido.uid !== auth.currentUser?.uid
+
+  useEffect(() => {
+    let ativo = true
+    let cancelar
+    function falha() {
+      if (ativo) setFila({ erro: true })
+    }
+    referenciaImpressao(fonte, texto).then(ref => {
+      if (!ativo) return
+      cancelar = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+        if (!snap.metadata.hasPendingWrites) {
+          setFila({ ref, pedido: snap.data(), cache: snap.metadata.fromCache })
+        }
+      }, falha)
+    }).catch(falha)
+    return () => {
+      ativo = false
+      cancelar?.()
+    }
+  }, [fonte, texto])
+
+  async function imprimir(remota) {
+    if (imprimindoRef.current) return
+    if ((pedido || mensagem || erro || fila?.erro || fila?.cache) &&
+        !window.confirm('Confira o papel e a fila para evitar duplicidade. Deseja imprimir?')) return
 
     imprimindoRef.current = true
 
@@ -36,6 +77,11 @@ function ModalComprovante({
     setMensagem('')
 
     try {
+      if (remota) {
+        await solicitar(fila.ref, fonte, pedido)
+        setMensagem('Solicitação registrada na central.')
+        return
+      }
       await imprimirComprovante(texto)
 
       setMensagem(
@@ -43,6 +89,7 @@ function ModalComprovante({
       )
     } catch (error) {
       setErro(
+        remota ? 'Não foi possível confirmar a solicitação. Confira o estado e as permissões antes de repetir.' :
         error.message ||
         'Nao foi possivel enviar o comprovante.'
       )
@@ -89,13 +136,13 @@ function ModalComprovante({
           </pre>
         </div>
 
-        {!disponivel && (
-          <p className="comprovante-aviso">
-            Pre-visualizacao disponivel.
-            A impressao Bluetooth sera realizada
-            pelo aplicativo Android.
-          </p>
-        )}
+        <p className="comprovante-aviso" role="status">
+          {central.mensagem}. {pedido && estados[pedido.estado]}
+          {fila?.cache && ' Sem confirmação do servidor.'}
+          {outroSolicitante && ' A segunda via remota deve ser solicitada pelo funcionário de origem.'}
+          {fila?.erro && ' Fila sem acesso. Se outra pessoa já solicitou esta via, peça a ela para conferir o resultado.'}
+          {fonte.tipo === 'caixa' && ' O fechamento exige central com perfil administrador.'}
+        </p>
 
         {erro && (
           <div
@@ -118,18 +165,24 @@ function ModalComprovante({
         )}
 
         <footer className="comprovante-acoes">
-          <button
+          <button type="button" className="comprovante-imprimir"
+            onClick={() => imprimir(true)}
+            disabled={imprimindo || !central.online || !fila?.ref || fila.cache || aguardando || outroSolicitante}>
+            <Printer size={21} />
+            {pedido ? 'REIMPRIMIR NA CENTRAL' : 'IMPRIMIR NA CENTRAL'}
+          </button>
+          {disponivel && <button
             type="button"
-            className="comprovante-imprimir"
-            onClick={imprimir}
-            disabled={imprimindo || !disponivel}
+            className="comprovante-fechar"
+            onClick={() => imprimir(false)}
+            disabled={imprimindo || aguardando}
           >
             <Printer size={21} />
 
             {imprimindo
               ? 'Enviando...'
-              : 'IMPRIMIR'}
-          </button>
+              : 'BLUETOOTH LOCAL'}
+          </button>}
 
           <button
             type="button"

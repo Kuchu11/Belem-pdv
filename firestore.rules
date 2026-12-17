@@ -988,14 +988,63 @@ service cloud.firestore {
       }
     }
 
+    function entregaLivre(p) {
+      return p.tipo == 'entrega' && p.status == 'pronto'
+        && p.get('entregadorId', '') in ['', null];
+    }
+
+    function ofertaApos(id, disponivel) {
+      return getAfter(/databases/$(database)/documents/entregasDisponiveis/$(id)).data.disponivel == disponivel;
+    }
+
+    function ofertaValida(id) {
+      let p = getAfter(/databases/$(database)/documents/pedidos/$(id)).data;
+      let d = request.resource.data;
+      return entregaLivre(p) && d.disponivel == true
+        && d.keys().hasOnly(['disponivel', 'regiao', 'bairro', 'prontaEm'])
+        && d.regiao is string && d.regiao == p.get('regiaoNome', '')
+        && d.prontaEm is timestamp && d.prontaEm == p.get('statusAlteradoEm', p.criadoEm)
+        && d.bairro is string && (d.bairro == '' || (
+          d.bairro == p.endereco.bairro
+          && d.bairro in get(/databases/$(database)/documents/taxasEntrega/$(p.regiaoId)).data.get('bairros', [])
+        ));
+    }
+
+    function encerramentoOfertaValido(id) {
+      let caminho = /databases/$(database)/documents/pedidos/$(id);
+      let depois = getAfter(caminho).data;
+      return request.resource.data.keys().hasOnly(['disponivel'])
+        && request.resource.data.disponivel == false && entregaLivre(get(caminho).data)
+        && !entregaLivre(depois)
+        && (atendimento() || (entregadorAutenticado()
+          && depois.entregadorId == request.auth.uid && depois.atribuidoEm == request.time));
+    }
+
+    match /entregasDisponiveis/{id} {
+      allow get: if atendimento() || (entregadorAutenticado() && resource.data.disponivel == true);
+      allow list: if entregadorAutenticado() && resource.data.disponivel == true;
+      allow create: if id.matches('^[a-zA-Z0-9]{20}$') && atendimento()
+        && (ofertaValida(id) || encerramentoOfertaValido(id));
+      allow update: if resource.data.disponivel == true && encerramentoOfertaValido(id);
+      allow delete: if false;
+    }
+
     match /pedidos/{pedidoId} {
       allow read: if atendimento();
       allow read: if leituraEntregaValida();
       allow create: if atendimento() && pedidoValido(pedidoId);
-      allow update: if atendimento() && alteracaoSituacaoPedidoValida();
+      allow update: if atendimento() && alteracaoSituacaoPedidoValida()
+        && (!entregaLivre(request.resource.data) || ofertaApos(pedidoId, true));
       allow update: if atendimento() && recebimentoPedidoValido();
-      allow update: if atendimento() && cancelamentoPedidoValido();
-      allow update: if atendimento() && vinculacaoEntregadorValida();
+      allow update: if atendimento() && cancelamentoPedidoValido()
+        && (!entregaLivre(resource.data) || ofertaApos(pedidoId, false));
+      allow update: if atendimento() && vinculacaoEntregadorValida()
+        && (!entregaLivre(resource.data) || ofertaApos(pedidoId, false));
+      allow update: if entregadorAutenticado() && entregaLivre(resource.data)
+        && request.resource.data.entregadorId == request.auth.uid
+        && vinculacaoEntregadorValida()
+        && get(/databases/$(database)/documents/entregasDisponiveis/$(pedidoId)).data.disponivel == true
+        && ofertaApos(pedidoId, false);
       allow update: if entregadorAutenticado() && inicioEntregaValido();
       allow update: if entregadorAutenticado() && conclusaoEntregaValida();
       allow delete: if false;
@@ -1041,6 +1090,131 @@ service cloud.firestore {
         && arquivoCaixaValido(caixaId);
 
       allow update, delete: if false;
+    }
+
+    function centralAtual() {
+      return get(/databases/$(database)/documents/configuracoes/impressao).data;
+    }
+
+    function centralOnline(c) {
+      let responsavel = get(/databases/$(database)/documents/usuarios/$(c.uid)).data;
+      return responsavel.ativo == true
+        && responsavel.perfil in ['administrador', 'atendente']
+        && c.ativa && c.online
+        && c.atualizado + duration.value(90, 's') > request.time;
+    }
+
+    function provaCentral(id) {
+      let p = getAfter(/databases/$(database)/documents/controleImpressao/dispositivo).data;
+      return p.atualizado == request.time && p.dispositivo == id;
+    }
+
+    function uuidImpressao(id) {
+      return id is string && id.matches('[a-f0-9-]{36}');
+    }
+
+    function configuracaoImpressaoValida() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'dispositivo', 'ativa', 'online', 'atualizado'])
+        && d.uid == request.auth.uid && uuidImpressao(d.dispositivo)
+        && d.ativa is bool && d.online is bool && (d.ativa || !d.online)
+        && d.atualizado == request.time && provaCentral(d.dispositivo);
+    }
+
+    match /configuracoes/impressao {
+      allow get: if atendimento();
+      allow create: if atendimento() && configuracaoImpressaoValida()
+        && request.resource.data.ativa && request.resource.data.online;
+      allow update: if atendimento() && configuracaoImpressaoValida() && (
+        (resource.data.ativa && resource.data.uid == request.auth.uid
+          && resource.data.dispositivo == request.resource.data.dispositivo)
+        || (request.resource.data.ativa && request.resource.data.online
+          && (!resource.data.ativa
+            || resource.data.atualizado + duration.value(90, 's') <= request.time))
+      );
+    }
+
+    match /controleImpressao/dispositivo {
+      function credencialValida() {
+        let d = request.resource.data;
+        let c = getAfter(/databases/$(database)/documents/configuracoes/impressao).data;
+        return d.keys().hasOnly(['segredo', 'dispositivo', 'atualizado'])
+          && uuidImpressao(d.segredo) && d.atualizado == request.time
+          && c.uid == request.auth.uid && d.dispositivo == c.dispositivo;
+      }
+      allow create: if atendimento() && credencialValida();
+      allow update: if atendimento() && credencialValida() && (
+        (request.resource.data.segredo == resource.data.segredo
+          && request.resource.data.dispositivo == resource.data.dispositivo)
+        || (getAfter(/databases/$(database)/documents/configuracoes/impressao).data.atualizado == request.time
+          && (!centralAtual().ativa
+            || centralAtual().atualizado + duration.value(90, 's') <= request.time))
+      );
+    }
+
+    function origemImpressaoValida(d, c) {
+      let id = d.origem;
+      let item = d.lancamento;
+      return id is string && id.matches('^[a-zA-Z0-9_-]{1,128}$') && (
+        (d.tipo in ['pedido', 'cozinha'] && item == ''
+          && exists(/databases/$(database)/documents/pedidos/$(id)))
+        || (d.tipo == 'comanda' && item == ''
+          && exists(/databases/$(database)/documents/comandas/$(id)))
+        || (d.tipo == 'lancamento' && item is string && item.matches('^[a-zA-Z0-9_-]{1,128}$')
+          && exists(/databases/$(database)/documents/comandas/$(id)/lancamentos/$(item)))
+        || (d.tipo == 'caixa' && item == '' && administrador()
+          && get(/databases/$(database)/documents/usuarios/$(c.uid)).data.perfil == 'administrador'
+          && exists(/databases/$(database)/documents/caixas/$(id)))
+      );
+    }
+
+    function solicitacaoValida(id) {
+      let d = request.resource.data;
+      let c = centralAtual();
+      return id.matches('[0-9a-f]{64}') && centralOnline(c)
+        && d.keys().hasOnly(['tipo','origem','lancamento','uid','estado','tentativa',
+          'criado','atualizado','dispositivo','reserva'])
+        && d.uid == request.auth.uid && d.estado == 'pendente'
+        && d.dispositivo == '' && d.reserva == '' && d.tentativa is int
+        && d.criado == request.time && d.atualizado == request.time
+        && origemImpressaoValida(d, c);
+    }
+
+    function transicaoImpressaoValida() {
+      let a = resource.data;
+      let d = request.resource.data;
+      let c = centralAtual();
+      return c.uid == request.auth.uid && centralOnline(c) && provaCentral(c.dispositivo)
+        && d.diff(a).affectedKeys().hasOnly(['estado','atualizado','dispositivo','reserva'])
+        && d.atualizado == request.time && d.dispositivo == c.dispositivo && (
+          (a.estado == 'pendente' && (
+            (d.estado == 'processando' && uuidImpressao(d.reserva)
+              && a.criado + duration.value(300, 's') > request.time)
+            || (d.estado == 'erro' && d.reserva == ''
+              && a.criado + duration.value(300, 's') <= request.time)
+          ))
+          || (a.estado == 'processando' && d.reserva == a.reserva && (
+            (a.dispositivo == c.dispositivo && d.estado in ['enviado','incerto','erro'])
+            || (d.estado == 'incerto' && a.atualizado + duration.value(120, 's') <= request.time)
+          ))
+        );
+    }
+
+    match /filaImpressao/{id} {
+      allow get: if atendimento() && id.matches('[0-9a-f]{64}') && (
+        resource == null || resource.data.uid == request.auth.uid
+        || (centralAtual().uid == request.auth.uid && centralOnline(centralAtual()))
+      );
+      allow list: if atendimento() && centralAtual().uid == request.auth.uid
+        && centralOnline(centralAtual()) && resource.data.estado in ['pendente','processando'];
+      allow create: if atendimento() && solicitacaoValida(id) && request.resource.data.tentativa == 1;
+      allow update: if atendimento() && transicaoImpressaoValida();
+      allow update: if atendimento() && resource.data.uid == request.auth.uid
+        && resource.data.estado in ['enviado','erro','incerto']
+        && request.resource.data.tentativa == resource.data.tentativa + 1
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['estado','tentativa','criado','atualizado','dispositivo','reserva'])
+        && solicitacaoValida(id);
     }
 
     match /{document=**} {

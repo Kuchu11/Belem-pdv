@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useSyncExternalStore, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Settings,
@@ -22,9 +22,11 @@ import {
   conectarImpressora,
   desconectarImpressora,
   esquecerImpressora,
-  consultarEstadoImpressora,
+  observarImpressora, estadoLocal,
   imprimirTeste
 } from '../services/impressora'
+import { useCentral } from '../hooks/useCentral'
+import { configurarCentral } from '../services/filaImpressao'
 import useTema from '../hooks/useTema'
 import './Configuracoes.css'
 
@@ -35,35 +37,14 @@ function Configuracoes() {
   const [salva, setSalva] = useState(obterImpressoraSalva)
   const [dispositivos, setDispositivos] = useState([])
   const [selecionado, setSelecionado] = useState('')
-  const [conectado, setConectado] = useState(false)
+  const local = useSyncExternalStore(observarImpressora, estadoLocal)
+  const conectado = local === 'Conectada'
+  const central = useCentral()
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
 
   const disponivel = bluetoothDisponivel()
-
-  useEffect(() => {
-    if (!disponivel) return
-
-    let ativo = true
-
-    consultarEstadoImpressora()
-      .then((estado) => {
-        if (!ativo) return
-
-        setConectado(
-          estado.conectado &&
-          estado.mac === obterImpressoraSalva()?.mac
-        )
-      })
-      .catch(() => {
-        if (ativo) setConectado(false)
-      })
-
-    return () => {
-      ativo = false
-    }
-  }, [disponivel])
 
   async function executar(operacao) {
     if (!disponivel || processandoRef.current) return
@@ -82,17 +63,6 @@ function Configuracoes() {
         'Não foi possível realizar a operação.'
       )
     } finally {
-      try {
-        const estado = await consultarEstadoImpressora()
-
-        setConectado(
-          estado.conectado &&
-          estado.mac === obterImpressoraSalva()?.mac
-        )
-      } catch {
-        setConectado(false)
-      }
-
       processandoRef.current = false
       setOcupado(false)
     }
@@ -312,11 +282,7 @@ function Configuracoes() {
                 ? 'configuracoes-conectada'
                 : 'configuracoes-desconectada'
             }>
-              {!disponivel
-                ? 'Bluetooth nativo indisponível'
-                : conectado
-                  ? 'Conexão estabelecida'
-                  : 'Desconectada'}
+              {local}
             </span>
           </div>
         </div>
@@ -430,6 +396,31 @@ function Configuracoes() {
           <p className="configuracoes-sucesso" role="status">
             {mensagem}
           </p>
+        )}
+      </section>
+
+      <section className="configuracoes-painel">
+        <h2><Printer size={24} /> Central de impressão</h2>
+        <strong>{central.mensagem}</strong>
+        <p className="configuracoes-nota">
+          {central.aqui ? 'Este aparelho é a central. ' : ''}
+          {central.dispositivo && 'Aparelho ' + central.dispositivo.slice(0, 8) + '. '}
+          Mantenha o aplicativo Android aberto com a impressora conectada.
+          Desative a central antes de sair ou trocar de aparelho.
+          Após 90 segundos sem sinal, outro Android pode assumir.
+        </p>
+        {disponivel && (
+          <button type="button" className="configuracoes-botao primario"
+            disabled={ocupado || (!central.aqui && (!conectado || central.online))}
+            onClick={() => executar(async () => {
+              try {
+                await configurarCentral(central.aqui ? 'desativar' : 'ativar')
+              } catch {
+                throw new Error('Confira as permissões e a conexão. Se outra central estava ativa, aguarde 90 segundos sem sinal.')
+              }
+            })}>
+            {central.aqui ? 'Desativar central' : 'Usar este aparelho como central'}
+          </button>
         )}
       </section>
 

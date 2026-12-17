@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import {
+  collection, doc, getDocFromServer, getDocsFromServer, query,
+  serverTimestamp, setDoc, updateDoc, where
+} from 'firebase/firestore'
+
+async function importarServicos(conexoes) {
+  for (const db of Object.values(conexoes)) {
+    assert.equal(db.app.options.projectId, 'demo-belem')
+    assert.equal(db._settings.host, '127.0.0.1:8787')
+    assert.equal(db._settings.ssl, false)
+  }
+  globalThis.conexoesLocais = conexoes
+  const raiz = new URL('../src/services/', import.meta.url).href
+  const hooks = registerHooks({
+    resolve(nome, contexto, proximo) {
+      if (!contexto.parentURL?.startsWith(raiz)) return proximo(nome, contexto)
+      const uid = new URL(contexto.parentURL).searchParams.get('perfil')
+      assert.ok(Object.hasOwn(conexoes, uid))
+      if (nome === './firebase') {
+        const codigo = 'export const auth = { currentUser: { uid: "' + uid +
+          '" } }, db = globalThis.conexoesLocais[auth.currentUser.uid]'
+        return { url: 'data:text/javascript,' + encodeURIComponent(codigo), shortCircuit: true }
+      }
+      if (!nome.startsWith('.')) return proximo(nome, contexto)
+      assert.match(nome, /^\.\/[a-zA-Z]+$/)
+      return proximo(nome + '.js?perfil=' + uid, contexto)
+    }
+  })
+  try {
+    const carregar = (nome, uid = 'loja') => import(raiz + nome + '.js?perfil=' + uid)
+    return {
+      clientes: await carregar('clientes'),
+      pedidos: await carregar('pedidos'),
+      situacao: await carregar('situacaoPedidos'),
+      receber: await carregar('recebimentoPedidos'),
+      cancelar: await carregar('cancelamentoPedidos'),
+      estornar: await carregar('cancelamentoPedidos', 'gerente'),
+      aceitar: await carregar('entregasDisponiveis', 'um'),
+      entregar: await carregar('operacoesEntregas', 'um'),
+      atribuir: await carregar('entregadores'),
+      comandas: await carregar('comandas'),
+      consumo: await carregar('lancamentos'),
+      fechar: await carregar('fechamentoComanda'),
+      pagamentos: await carregar('pagamentos'),
+      caixa: await carregar('caixa')
+    }
+  } finally {
+    hooks.deregister()
+    delete globalThis.conexoesLocais
+  }
+}
+
+export async function regressao({ loja, gerente, um, suspenso, negar }) {
+  const s = await importarServicos({ loja, gerente, um })
+  const ler = async (...partes) => (await getDocFromServer(doc(loja, ...partes))).data()
+  const telefone = '11000000000'
+  const cliente = { nome: 'Cliente ficticio', telefone, apelido: 'Teste',
+    bairro: 'Centro', rua: 'Rua de teste', numero: '10', regiaoId: 'norte' }
+  await setDoc(doc(gerente, 'taxasEntrega', 'norte'),
+    { nome: 'Norte', ativo: true, bairros: ['Centro'], taxaCentavos: 200 })
+  await s.clientes.cadastrarCliente(telefone, cliente.nome)
+  await s.clientes.editarCliente(telefone, 'Teste atualizado')
+  assert.equal((await s.clientes.buscarCliente(telefone)).nome, 'Teste atualizado')
+  const endereco = await s.clientes.cadastrarEndereco(telefone, cliente)
+  await s.clientes.editarEndereco(telefone, endereco.id, { ...cliente, numero: '11' })
+  assert.equal((await getDocFromServer(endereco)).data().numero, '11')
+  await negar(updateDoc(doc(loja, 'clientes', telefone), { telefone: '000' }))
+  await negar(getDocFromServer(doc(um, 'clientes', telefone, 'enderecos', endereco.id)))
+  await negar(getDocFromServer(doc(suspenso, 'clientes', telefone)))
+  console.log('Clientes e endereços OK')
+
+  await setDoc(doc(gerente, 'categorias', 'cat'), { nome: 'Teste', ativo: true })
+  await setDoc(doc(gerente, 'produtos', 'pizza'), {
+    nome: 'Pizza', ativo: true, categoriaId: 'cat', precoCentavos: 1000
+  })
+  const carrinho = [{ produtoId: 'pizza', nome: 'Pizza', quantidade: 1,
+    precoBaseCentavos: 1000, precoUnitarioCentavos: 1000, opcoes: [] }]
+  const criar = (tipo, antecipado = false) => s.pedidos.registrarPedido(s.pedidos.criarIdPedido(), {
+    tipo, carrinho, cliente, clienteId: telefone, subtotalCentavos: 1000,
+    regiaoId: 'norte', taxaEntregaCentavos: tipo === 'entrega' ? 200 : 0,
+    totalCentavos: tipo === 'entrega' ? 1200 : 1000,
+    momentoPagamento: antecipado ? 'antecipado' : 'recebimento',
+    valoresPagamento: antecipado ? { dinheiro: '10', dinheiroRecebido: '20' } : {}
+  })
+  const avancar = s.situacao.avancarSituacaoPedido
+  async function preparar(id) {
+    await avancar(id, 'recebido')
+    await avancar(id, 'em_preparacao')
+  }
+  const retirada = await criar('retirada')
+  const ref = doc(loja, 'pedidos', retirada)
+  const original = await ler('pedidos', retirada)
+  await negar(setDoc(doc(collection(loja, 'pedidos')), {
+    ...original, criadoEm: serverTimestamp(), totalCentavos: 1
+  }))
+  await negar(setDoc(doc(collection(um, 'pedidos')), {
+    ...original, criadoEm: serverTimestamp(), criadoPor: 'um'
+  }))
+  await negar(updateDoc(ref, { status: 'concluido', statusAlteradoPor: 'loja', statusAlteradoEm: serverTimestamp() }))
+  await preparar(retirada)
+  assert.equal(await ler('entregasDisponiveis', retirada), undefined)
+  const pagamento = s.receber.montarPagamentoRecebido({ dinheiro: '10', dinheiroRecebido: '20' }, 1000)
+  await negar(updateDoc(ref, { statusPagamento: 'pago', pagoEm: serverTimestamp(),
+    pagoPor: 'loja', pagamento: { ...pagamento, trocoCentavos: 0 } }))
+  await s.receber.registrarRecebimentoPedido(retirada, 1000, { pix: '4', dinheiro: '6', dinheiroRecebido: '10' })
+  assert.equal((await ler('pedidos', retirada)).pagamento.trocoCentavos, 400)
+  await negar(updateDoc(ref, { pagamento }))
+  await avancar(retirada, 'pronto')
+  assert.equal((await ler('pedidos', retirada)).status, 'concluido')
+  const local = await criar('local', true)
+  await negar(updateDoc(doc(loja, 'pedidos', local), {
+    status: 'cancelado', statusPagamento: 'estornado', motivoCancelamento: 'Teste local',
+    canceladoPor: 'loja', canceladoEm: serverTimestamp(), estornoCentavos: 1000
+  }))
+  await s.estornar.cancelarPedido(local, 'recebido', 'pago', 'Teste local', true)
+  assert.equal((await ler('pedidos', local)).statusPagamento, 'estornado')
+  console.log('Pedidos, pagamento misto, troco, antecipação e estorno OK')
+
+  const entrega = await criar('entrega')
+  await preparar(entrega)
+  assert.equal((await ler('entregasDisponiveis', entrega)).bairro, 'Centro')
+  await s.aceitar.aceitarEntrega(entrega)
+  const minhas = query(collection(um, 'pedidos'), where('entregadorId', '==', 'um'),
+    where('tipo', '==', 'entrega'), where('status', 'in', ['pronto', 'em_entrega']))
+  assert.ok((await getDocsFromServer(minhas)).docs.some(d => d.id === entrega))
+  await s.entregar.atualizarEntrega(entrega, 'iniciar')
+  await s.entregar.atualizarEntrega(entrega, 'concluir', {
+    totalEsperado: 1200, pagamentoEsperado: 'pendente', valores: { dinheiro: '12', dinheiroRecebido: '15' }
+  })
+  assert.equal((await ler('pedidos', entrega)).pagoPor, 'um')
+  const manual = await criar('entrega')
+  await preparar(manual)
+  await s.atribuir.vincularEntregador(manual, 'um')
+  await s.atribuir.vincularEntregador(manual, 'dois', 'um')
+  await negar(getDocFromServer(doc(um, 'pedidos', manual)))
+  await s.cancelar.cancelarPedido(manual, 'pronto', 'pendente', 'Teste local')
+  const cancelada = await criar('entrega')
+  await preparar(cancelada)
+  await s.cancelar.cancelarPedido(cancelada, 'pronto', 'pendente', 'Teste local')
+  assert.deepEqual(await ler('entregasDisponiveis', cancelada), { disponivel: false })
+  console.log('Entrega com recebimento, atribuição manual, troca e cancelamentos OK')
+
+  const mesas = doc(loja, 'configuracoes', 'mesas')
+  const configuracao = { quantidade: 4, mesasEmUso: [] }
+  await negar(setDoc(mesas, configuracao))
+  await setDoc(doc(gerente, 'configuracoes', 'mesas'), configuracao)
+  const vazia = await s.comandas.abrirComanda(1)
+  await s.comandas.cancelarComandaVazia(1, vazia)
+  const comanda = await s.comandas.abrirComanda(1)
+  await negar(updateDoc(doc(loja, 'mesas', 'mesa-1'), { status: 'livre', comandaId: null }))
+  await negar(updateDoc(doc(loja, 'comandas', comanda), { totalCentavos: 1 }))
+  await s.consumo.registrarLancamento(comanda, carrinho)
+  assert.equal((await ler('comandas', comanda)).totalCentavos, 1000)
+  await s.fechar.solicitarFechamento(comanda)
+  await s.fechar.reabrirAtendimento(comanda)
+  await s.fechar.solicitarFechamento(comanda)
+  await s.pagamentos.registrarPagamentoComanda(comanda, 1000, pagamento)
+  assert.equal((await ler('comandas', comanda)).status, 'paga')
+  assert.equal((await ler('mesas', 'mesa-1')).status, 'livre')
+  assert.deepEqual((await getDocFromServer(mesas)).data().mesasEmUso, [])
+  console.log('Mesas, comandas, consumo, reabertura e pagamento OK')
+
+  await s.caixa.abrirCaixa('100')
+  const estado = doc(loja, 'configuracoes', 'caixa')
+  const { sessaoId } = (await getDocFromServer(estado)).data()
+  await negar(updateDoc(estado, { saldoEsperadoCentavos: 1 }))
+  await negar(setDoc(estado, { status: 'fechado', sessaoId }))
+  const mover = (tipo, dados) => s.caixa.registrarMovimentoCaixa(sessaoId,
+    { tipo, descricao: 'Teste local', ...dados })
+  await mover('suprimento', { valor: '10' })
+  await mover('sangria', { valor: '5' })
+  const venda = { origemId: retirada, valorCentavos: 600 }
+  assert.equal(await mover('venda_pedido', venda), true)
+  assert.equal(await mover('venda_pedido', venda), false)
+  await mover('venda_comanda', { origemId: comanda, valorCentavos: 1000 })
+  await mover('repasse_entregador', { origemId: entrega, valorCentavos: 1200 })
+  await mover('venda_pedido', { origemId: local, valorCentavos: 1000 })
+  await mover('estorno_pedido', { origemId: local, valorCentavos: 1000 })
+  assert.equal((await getDocFromServer(estado)).data().saldoEsperadoCentavos, 13300)
+  await s.caixa.fecharCaixa(sessaoId, 7, '133', '')
+  await negar(getDocFromServer(doc(loja, 'caixas', sessaoId)))
+  const arquivo = await getDocFromServer(doc(gerente, 'caixas', sessaoId))
+  assert.equal(arquivo.data().diferencaCentavos, 0)
+  assert.equal(arquivo.data().versao, 7)
+  console.log('Caixa, sete movimentos, duplicidade, repasse e fechamento OK')
+  return { sessaoId, comanda, lancamento: (await ler('comandas', comanda)).ultimoLancamentoId }
+}

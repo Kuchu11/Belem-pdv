@@ -8,6 +8,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { encerrarOferta } from './entregasDisponiveis'
 
 async function consultarEntregadores() {
   const consulta = query(
@@ -88,6 +89,7 @@ async function vincularEntregador(
       throw new Error('Entregador indisponível.')
     }
 
+    if (!pedido.entregadorId) encerrarOferta(transaction, pedidoId)
     transaction.update(pedidoRef, {
       entregadorId,
       entregadorNome: entregador.nome,

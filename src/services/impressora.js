@@ -22,10 +22,58 @@ function exigirBluetooth() {
   }
 }
 
-function enfileirar(operacao) {
+const observadores = new Set()
+let situacao = bluetoothDisponivel() ? 'Verificando' : 'Bluetooth indisponível'
+
+export function estadoLocal() {
+  return situacao
+}
+
+async function atualizarEstado() {
+  let novo = 'Bluetooth indisponível'
+  try {
+    const estado = await consultarEstadoImpressora()
+    const salva = obterImpressoraSalva()
+    if (estado.disponivel !== false) {
+      novo = !salva ? 'Não configurada'
+        : estado.conectado && estado.mac === salva.mac ? 'Conectada' : 'Desconectada'
+    }
+  } catch {
+    novo = 'Bluetooth indisponível'
+  }
+  if (novo !== situacao) {
+    situacao = novo
+    observadores.forEach(notificar => notificar())
+  }
+}
+
+let eventos
+function aoRetornar() {
+  if (!document.hidden) atualizarEstado()
+}
+
+export function observarImpressora(notificar) {
+  if (!bluetoothDisponivel()) return () => {}
+  if (!observadores.size) {
+    document.addEventListener('visibilitychange', aoRetornar)
+    eventos = Bluetooth.addListener('estadoAlterado', atualizarEstado)
+    atualizarEstado()
+  }
+  observadores.add(notificar)
+  return () => {
+    observadores.delete(notificar)
+    if (!observadores.size) {
+      document.removeEventListener('visibilitychange', aoRetornar)
+      eventos.then(evento => evento.remove())
+    }
+  }
+}
+
+function enfileirar(operacao, atualizar = true) {
   const resultado = fila.then(operacao)
 
   fila = resultado.catch(() => undefined)
+  if (atualizar && observadores.size) fila.then(atualizarEstado)
 
   return resultado
 }
@@ -107,10 +155,10 @@ function consultarEstadoImpressora() {
     exigirBluetooth()
 
     return Bluetooth.estado()
-  })
+  }, false)
 }
 
-function enviarImpressao(bytes) {
+function enviarImpressao(bytes, antesDeEnviar) {
   return enfileirar(async () => {
     exigirBluetooth()
 
@@ -149,6 +197,7 @@ function enviarImpressao(bytes) {
       binario += String.fromCharCode(byte)
     }
 
+    if (antesDeEnviar) await antesDeEnviar()
     await Bluetooth.enviar({
       dados: btoa(binario)
     })

@@ -8,6 +8,7 @@ import {
   History
 } from 'lucide-react'
 import MinhasEntregas from '../components/MinhasEntregas'
+import EntregasDisponiveis from '../components/EntregasDisponiveis'
 import HistoricoEntregas from '../components/HistoricoEntregas'
 import './Entregas.css'
 
@@ -69,6 +70,8 @@ function Entregas({ usuario, onLogout }) {
                 seus atendimentos.
               </p>
             </section>
+
+            <EntregasDisponiveis key={'ofertas-' + usuario.uid} />
 
             <MinhasEntregas
               key={usuario.uid}

@@ -110,6 +110,27 @@
 .header-printer {
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
+  white-space: normal;
+  max-width: 155px;
+}
+
+.header-printer small {
+  display: block;
+  font-size: inherit;
+}
+
+.header-printer .printer-ok {
+  color: var(--color-success);
+}
+
+@media (max-width: 480px) {
+  .system-header .header-brand-text {
+    display: none;
+  }
+  .system-header .header-printer {
+    max-width: 135px;
+    padding: 5px;
+  }
 }
 
 .mobile-label {

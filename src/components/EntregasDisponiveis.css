@@ -1,0 +1,53 @@
+.ofertas-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+
+.ofertas-lista article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ofertas-lista article div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ofertas-lista article svg {
+  color: var(--color-error);
+  flex-shrink: 0;
+}
+
+.ofertas-entregas p {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ofertas-entregas button {
+  margin-top: auto;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--border-radius);
+  background: var(--color-primary);
+  color: white;
+  font-weight: 700;
+}
+
+.ofertas-entregas button:hover {
+  background: var(--color-primary-hover);
+}
+
+.ofertas-entregas button:disabled {
+  opacity: .65;
+}

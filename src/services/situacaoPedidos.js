@@ -4,6 +4,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
+import { publicarEntrega } from './entregasDisponiveis'
 
 function obterProximaSituacao(pedido) {
   if (pedido.status === 'recebido') {
@@ -128,11 +129,13 @@ async function avancarSituacaoPedido(
       )
     }
 
-    transaction.update(referencia, {
+    const alteracoes = {
       status: proxima.status,
       statusAlteradoPor: usuario.uid,
       statusAlteradoEm: serverTimestamp()
-    })
+    }
+    await publicarEntrega(transaction, pedidoId, { ...pedido, ...alteracoes })
+    transaction.update(referencia, alteracoes)
 
     return proxima.status
   })

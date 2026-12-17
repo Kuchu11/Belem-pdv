@@ -3,10 +3,10 @@ import { enviarImpressao } from './impressora'
 const colunas = 48
 
 const restaurante = {
-  nome: 'CHURRASCARIA E PIZZARIA BELEM',
-  endereco: '',
-  cidade: 'Caucaia - CE',
-  telefone: ''
+  nome: 'CHURRASCARIA E PIZZARIA BELÉM',
+  endereco: 'Rua José Bezerra Sobrinho, 1061',
+  bairro: 'Conjunto Metropolitano',
+  cidade: 'Caucaia - CE'
 }
 
 const tiposPedido = {
@@ -29,6 +29,37 @@ function limparTexto(valor) {
     .replace(/[^\x20-\x7E]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+function semTelefones(valor) {
+  const telefone = /(?<!\d)(?:(?:\+?55[ .-]*)?0?\(?[1-9]\d\)?[ .-]*(?:9[ .-]*)?\d{4}[ .-]*\d{4}|9?\d{4}[ .-]\d{4})(?!\d)/g
+  const contatoLocal = /(\b(?:tel|telefone|fone|cel|celular|whats(?:app)?|zap|ligar|contato)\b[ .:-]*)9?\d{8}(?!\d)/gi
+
+  return limparTexto(valor)
+    .replace(telefone, (numero, indice, texto) => {
+      const antes = texto.slice(0, indice)
+      if (/^\d+$/.test(numero) && /(?:R\$|pedido|codigo|cod)\s*[:#-]?\s*$/i.test(antes)) {
+        return numero
+      }
+      return '[omitido]'
+    })
+    .replace(contatoLocal, '$1[omitido]')
+}
+
+function itensParaImpressao(pedido) {
+  const numero = String(pedido.clienteTelefone || '').replace(/\D/g, '')
+  const telefone = /^\d{10,11}$/.test(numero)
+    ? new RegExp(numero.split('').join('[^a-zA-Z0-9]*'), 'g')
+    : null
+
+  return (pedido.itens || []).map((item) => {
+    if (!item.observacao) return item
+
+    let observacao = limparTexto(item.observacao)
+    if (telefone) observacao = observacao.replace(telefone, '[omitido]')
+
+    return { ...item, observacao }
+  })
 }
 
 function moeda(valor) {
@@ -83,13 +114,12 @@ function quebrarTexto(valor, largura = colunas) {
   return linhas
 }
 
+function centralizarLinha(linha) {
+  return linha.padStart(Math.floor((colunas + linha.length) / 2))
+}
+
 function centralizar(valor) {
-  return quebrarTexto(valor).map((linha) =>
-    linha.padStart(
-      Math.floor((colunas - linha.length) / 2) +
-      linha.length
-    )
-  )
+  return quebrarTexto(valor).map(centralizarLinha)
 }
 
 function campo(nome, valor) {
@@ -118,30 +148,19 @@ function linhaValores(nome, valor) {
   ]
 }
 
-function cabecalho(titulo) {
-  const linhas = [
-    ...centralizar(restaurante.nome)
-  ]
+function cabecalho(titulo, { consumidor = false } = {}) {
+  const { nome, endereco, bairro, cidade } = restaurante
+  const dados = consumidor
+    ? [nome, endereco, bairro, cidade]
+    : [limparTexto(nome), cidade]
 
-  if (restaurante.endereco) {
-    linhas.push(...centralizar(restaurante.endereco))
-  }
-
-  linhas.push(...centralizar(restaurante.cidade))
-
-  if (restaurante.telefone) {
-    linhas.push(
-      ...centralizar(`FONE: ${restaurante.telefone}`)
-    )
-  }
-
-  linhas.push(
+  return [
+    ...dados.map(centralizarLinha),
     separar(),
     ...centralizar(titulo),
+    ...(consumidor ? centralizar('SEM VALOR FISCAL') : []),
     separar()
-  )
-
-  return linhas
+  ]
 }
 
 function rodape(agradecimento = true) {
@@ -164,10 +183,6 @@ function dadosPedido(pedido) {
     ...campo(
       'TIPO',
       tiposPedido[pedido.tipo] || pedido.tipo
-    ),
-    ...campo(
-      'CLIENTE',
-      pedido.clienteNome || 'CONSUMIDOR'
     )
   ]
 }
@@ -179,12 +194,11 @@ function dadosEndereco(pedido) {
 
   const linhas = [
     separar(),
-    ...campo('TELEFONE', pedido.clienteTelefone),
     ...campo(
       'ENDERECO',
-      `${endereco.rua}, ${endereco.numero}`
+      `${semTelefones(endereco.rua)}, ${semTelefones(endereco.numero)}`
     ),
-    ...campo('BAIRRO', endereco.bairro)
+    ...campo('BAIRRO', semTelefones(endereco.bairro))
   ]
 
   if (endereco.cep) {
@@ -193,26 +207,20 @@ function dadosEndereco(pedido) {
 
   if (endereco.complemento) {
     linhas.push(
-      ...campo('COMPLEMENTO', endereco.complemento)
+      ...campo('COMPLEMENTO', semTelefones(endereco.complemento))
     )
   }
 
   if (endereco.referencia) {
     linhas.push(
-      ...campo('REFERENCIA', endereco.referencia)
-    )
-  }
-
-  if (pedido.entregadorNome) {
-    linhas.push(
-      ...campo('ENTREGADOR', pedido.entregadorNome)
+      ...campo('REFERENCIA', semTelefones(endereco.referencia))
     )
   }
 
   return linhas
 }
 
-function detalhesItem(item) {
+function detalhesItem(item, observacao = item.observacao) {
   const linhas = []
 
   for (const opcao of item.opcoes || []) {
@@ -224,10 +232,10 @@ function detalhesItem(item) {
     )
   }
 
-  if (item.observacao) {
+  if (observacao) {
     linhas.push(
       ...quebrarTexto(
-        `OBS: ${item.observacao}`,
+        `OBS: ${observacao}`,
         colunas - 2
       ).map((linha) => `  ${linha}`)
     )
@@ -265,7 +273,7 @@ function tabelaItens(itens) {
       linhas.push(linha)
     }
 
-    linhas.push(...detalhesItem(item))
+    linhas.push(...detalhesItem(item, semTelefones(item.observacao)))
   }
 
   linhas.push(separar())
@@ -359,8 +367,9 @@ function dadosPagamento(pedido) {
 
 function gerarComprovantePedido(pedido) {
   const linhas = [
-    ...cabecalho('DOCUMENTO NAO FISCAL'),
-    ...dadosPedido(pedido)
+    ...cabecalho('COMPROVANTE DO PEDIDO', { consumidor: true }),
+    ...dadosPedido(pedido),
+    ...campo('CLIENTE', semTelefones(pedido.clienteNome).split(' ')[0] || 'CONSUMIDOR')
   ]
 
   if (pedido.status === 'cancelado') {
@@ -374,7 +383,7 @@ function gerarComprovantePedido(pedido) {
     linhas.push(...dadosEndereco(pedido))
   }
 
-  linhas.push(...tabelaItens(pedido.itens))
+  linhas.push(...tabelaItens(itensParaImpressao(pedido)))
 
   if (pedido.tipo === 'entrega') {
     linhas.push(
@@ -405,6 +414,7 @@ function gerarPedidoCozinha(pedido) {
   return [
     ...cabecalho('PEDIDO PARA COZINHA'),
     ...dadosPedido(pedido),
+    ...campo('CLIENTE', pedido.clienteNome || 'CONSUMIDOR'),
     ...itensCozinha(pedido.itens),
     ...rodape(false)
   ].join('\n')
@@ -431,9 +441,8 @@ function gerarComprovanteComanda(comanda, lancamentos) {
 
   return [
     ...cabecalho(
-      paga
-        ? 'DOCUMENTO NAO FISCAL'
-        : 'CONFERENCIA DE CONSUMO'
+      paga ? 'COMPROVANTE DA COMANDA' : 'CONFERENCIA DE CONSUMO',
+      { consumidor: true }
     ),
     ...campo('MESA', comanda.mesaNumero),
     ...campo('COMANDA', codigo(comanda.id)),
@@ -538,7 +547,7 @@ function gerarComprovanteCaixa(caixa, movimentos) {
 
   if (caixa.motivoDiferenca) {
     linhas.push(
-      ...campo('JUSTIFICATIVA', caixa.motivoDiferenca)
+      ...campo('JUSTIFICATIVA', semTelefones(caixa.motivoDiferenca))
     )
   }
 
@@ -547,7 +556,7 @@ function gerarComprovanteCaixa(caixa, movimentos) {
   return linhas.join('\n')
 }
 
-async function imprimirComprovante(texto) {
+async function imprimirComprovante(texto, antesDeEnviar) {
   if (typeof texto !== 'string' || !texto.trim()) {
     throw new Error('Comprovante vazio.')
   }
@@ -560,7 +569,9 @@ async function imprimirComprovante(texto) {
     )
   }
 
-  const seguro = texto.replace(/[^\x20-\x7E\n]/g, ' ')
+  const seguro = texto.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E\n]/g, ' ')
 
   const conteudo = new TextEncoder().encode(seguro)
 
@@ -571,7 +582,7 @@ async function imprimirComprovante(texto) {
     0x0A, 0x0A
   ])
 
-  await enviarImpressao(bytes)
+  await enviarImpressao(bytes, antesDeEnviar)
 }
 
 export {
