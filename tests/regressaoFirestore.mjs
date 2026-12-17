@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import {
-  collection, doc, getDocFromServer, getDocsFromServer, query,
+  collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, query, runTransaction,
   serverTimestamp, setDoc, updateDoc, where
 } from 'firebase/firestore'
 
@@ -18,8 +18,13 @@ async function importarServicos(conexoes) {
       if (!contexto.parentURL?.startsWith(raiz)) return proximo(nome, contexto)
       const uid = new URL(contexto.parentURL).searchParams.get('perfil')
       assert.ok(Object.hasOwn(conexoes, uid))
+      if (nome === './impressora') {
+        const codigo = "export const estadoLocal = () => 'Conectada'; " +
+          "export async function enviarImpressao(bytes, antes) { await antes(); globalThis.saidasCozinha++ }"
+        return { url: 'data:text/javascript,' + encodeURIComponent(codigo), shortCircuit: true }
+      }
       if (nome === './confirmacao') {
-        assert.ok(['loja', 'gerente'].includes(uid))
+        assert.ok(['loja', 'gerente', 'central'].includes(uid))
         const codigo = 'export function confirmarStatus() { throw Error("Status inesperado") } export async function exigirConfirmacao() { if ("' + uid +
           '" !== "gerente") throw Error("Confirmação inesperada") }'
         return { url: 'data:text/javascript,' + encodeURIComponent(codigo), shortCircuit: true }
@@ -37,9 +42,14 @@ async function importarServicos(conexoes) {
   try {
     const carregar = (nome, uid = 'loja') => import(raiz + nome + '.js?perfil=' + uid)
     return {
+      fila: await carregar('filaImpressao'),
+      central: await carregar('filaImpressao', 'central'),
+      previa: await carregar('consultaComprovantes'),
+      consulta: await carregar('consultaPedidos', 'gerente'),
       clientes: await carregar('clientes'),
       pedidos: await carregar('pedidos'),
       situacao: await carregar('situacaoPedidos'),
+      situacaoGerente: await carregar('situacaoPedidos', 'gerente'),
       receber: await carregar('recebimentoPedidos'),
       cancelar: await carregar('cancelamentoPedidos'),
       estornar: await carregar('cancelamentoPedidos', 'gerente'),
@@ -58,8 +68,63 @@ async function importarServicos(conexoes) {
   }
 }
 
-export async function regressao({ loja, gerente, um, suspenso, negar }) {
-  const s = await importarServicos({ loja, gerente, um })
+async function testarCozinha(s, criar, ler, dispositivo, segredo) {
+  const antigo = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const chaves = { belem_dispositivo: dispositivo, belem_chave_central: segredo }
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: chave => chaves[chave] }
+  })
+  globalThis.document = { hidden: false }
+  globalThis.saidasCozinha = 0
+  const limpar = []
+  try {
+    const id = await criar('retirada')
+    const { fonte, texto } = await s.previa.consultarPedidoCozinha(id)
+    const ref = await s.fila.referenciaImpressao(fonte, texto)
+    await s.fila.solicitar(ref, fonte)
+    assert.equal((await ler('pedidos', id)).status, 'recebido')
+    const recebido = Promise.withResolvers()
+    const enviado = Promise.withResolvers()
+    const limite = setTimeout(() => {
+      const erro = new Error('Tempo de sincronização excedido')
+      recebido.reject(erro)
+      enviado.reject(erro)
+    }, 15000)
+    limpar.push(() => clearTimeout(limite))
+    limpar.push(s.consulta.observarPedidos((pedidos, cache) => {
+      const alvo = pedidos.find(p => p.id === id)
+      if (!cache && alvo?.status === 'em_preparacao') recebido.resolve(alvo)
+    }, recebido.reject))
+    limpar.push(onSnapshot(ref, snap => {
+      if (snap.data()?.estado === 'enviado') enviado.resolve()
+    }, enviado.reject))
+    limpar.push(s.central.consumirFila(() => true, () => enviado.reject(new Error('Falha na central'))))
+    const [atual] = await Promise.all([recebido.promise, enviado.promise])
+    assert.equal(atual.statusAlteradoPor, 'central')
+    assert.equal(globalThis.saidasCozinha, 1)
+    assert.equal(await s.fila.imprimirLocal(fonte, texto, ref, () => true), false)
+    assert.deepEqual({ ...await ler('pedidos', id), id }, atual)
+    const direto = await criar('entrega')
+    const via = await s.previa.consultarPedidoCozinha(direto)
+    assert.equal(await s.fila.imprimirLocal(via.fonte, via.texto, null, () => true), true)
+    const pedido = await ler('pedidos', direto)
+    assert.equal(pedido.status, 'em_preparacao')
+    assert.equal(pedido.statusAlteradoPor, 'loja')
+    assert.equal(await ler('entregasDisponiveis', direto), undefined)
+    await s.cancelar.cancelarPedido(direto, 'em_preparacao', 'pendente', 'Teste de cozinha')
+    await s.cancelar.cancelarPedido(id, 'em_preparacao', 'pendente', 'Teste de cozinha')
+    console.log('Cozinha OK. Fila, envio Bluetooth simulado, atualização em outro dispositivo e segunda via')
+  } finally {
+    limpar.forEach(parar => parar())
+    delete globalThis.document
+    delete globalThis.saidasCozinha
+    if (antigo) Object.defineProperty(globalThis, 'localStorage', antigo)
+    else delete globalThis.localStorage
+  }
+}
+
+export async function regressao({ loja, gerente, um, suspenso, negar, central, dispositivo, segredo }) {
+  const s = await importarServicos({ loja, gerente, um, central })
   const ler = async (...partes) => (await getDocFromServer(doc(loja, ...partes))).data()
   const telefone = '11000000000'
   const cliente = { nome: 'Cliente ficticio', telefone, apelido: 'Teste',
@@ -90,6 +155,7 @@ export async function regressao({ loja, gerente, um, suspenso, negar }) {
     momentoPagamento: antecipado ? 'antecipado' : 'recebimento',
     valoresPagamento: antecipado ? { dinheiro: '10', dinheiroRecebido: '20' } : {}, ...extras
   })
+  await testarCozinha(s, criar, ler, dispositivo, segredo)
   const salvo = { ...cliente, numero: '11' }
   const selecionado = { cliente: salvo, enderecoId: endereco.id }
   const historico = await criar('entrega', false, selecionado)
@@ -135,6 +201,27 @@ export async function regressao({ loja, gerente, um, suspenso, negar }) {
   await s.cancelar.cancelarPedido(historico, 'recebido', 'pendente', 'Teste de endereço')
   console.log('Status, endereço salvo, avulso e histórico OK')
   const avancar = s.situacao.avancarSituacaoPedido
+  const disputa = await criar('local')
+  for (const db of [um, suspenso]) {
+    await negar(updateDoc(doc(db, 'pedidos', disputa), {
+      status: 'em_preparacao', statusAlteradoPor: db.app.name, statusAlteradoEm: serverTimestamp()
+    }))
+  }
+  await negar(updateDoc(doc(loja, 'pedidos', disputa), {
+    status: 'em_preparacao', statusAlteradoPor: 'gerente', statusAlteradoEm: serverTimestamp()
+  }))
+  const automatico = () => runTransaction(gerente, tx =>
+    s.situacaoGerente.iniciarPreparoNaTransacao(tx, disputa, 'gerente'))
+  const resultados = await Promise.allSettled([avancar(disputa, 'recebido'), automatico()])
+  assert.equal(resultados.filter(r => r.status === 'fulfilled' && r.value).length, 1)
+  const preparo = await ler('pedidos', disputa)
+  assert.equal(preparo.status, 'em_preparacao')
+  assert.equal(await automatico(), false)
+  assert.deepEqual(await ler('pedidos', disputa), preparo)
+  await s.cancelar.cancelarPedido(disputa, 'em_preparacao', 'pendente', 'Teste concorrente')
+  assert.equal(await automatico(), false)
+  assert.equal((await ler('pedidos', disputa)).status, 'cancelado')
+  console.log('Preparo manual concorrente, autoria e cancelamento OK')
   async function preparar(id) {
     await avancar(id, 'recebido')
     await avancar(id, 'em_preparacao')

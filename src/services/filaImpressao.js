@@ -4,6 +4,7 @@ import {
 import { auth, db } from './firebase'
 import { consultarOrigem } from './consultaComprovantes'
 import { imprimirComprovante } from './comprovantes'
+import { iniciarPreparoNaTransacao } from './situacaoPedidos'
 import { estadoLocal } from './impressora'
 
 export const configuracao = doc(db, 'configuracoes', 'impressao')
@@ -69,7 +70,63 @@ export async function referenciaImpressao({ tipo, origem, lancamento }, texto) {
   return doc(fila, id)
 }
 
-export function solicitar(ref, fonte, anterior) {
+const enviosLocais = new Set()
+
+async function conferirPedido(tx, id) {
+  const pedido = (await tx.get(doc(db, 'pedidos', id))).data()
+  if (!pedido || pedido.status === 'cancelado') {
+    throw new Error('Pedido cancelado ou indisponível.')
+  }
+  return pedido.status
+}
+
+async function conferirEnvio(id, ref) {
+  return runTransaction(db, async tx => {
+    const status = await conferirPedido(tx, id)
+    const item = ref && (await tx.get(ref)).data()
+    if (['pendente', 'processando'].includes(item?.estado)) {
+      throw new Error('A central já está processando esta via. Confira a fila.')
+    }
+    return status !== 'recebido' || Boolean(item)
+  })
+}
+
+export async function imprimirLocal(fonte, texto, ref, confirmarVia) {
+  if (fonte.tipo !== 'cozinha') return imprimirComprovante(texto)
+
+  const id = fonte.origem
+  const uid = auth.currentUser?.uid
+  if (!uid) throw new Error('Sua sessão expirou.')
+  if (enviosLocais.has(id)) throw new Error('Envio para a cozinha em andamento.')
+  enviosLocais.add(id)
+  let fase = 'antes'
+  try {
+    await imprimirComprovante(texto, async () => {
+      if (await conferirEnvio(id, ref) && !confirmarVia()) {
+        throw new Error('Nova via cancelada.')
+      }
+      if (auth.currentUser?.uid !== uid) throw new Error('Sessão alterada.')
+      fase = 'enviando'
+    })
+    fase = 'enviado'
+    return await runTransaction(db, tx => {
+      if (auth.currentUser?.uid !== uid) throw new Error('Sessão alterada.')
+      return iniciarPreparoNaTransacao(tx, id, uid)
+    })
+  } catch (erro) {
+    if (fase === 'enviado') {
+      throw new Error('Dados enviados ao Bluetooth. Confira o papel e o status em Pedidos. Se necessário, inicie o preparo manualmente sem reimprimir.', { cause: erro })
+    }
+    if (fase === 'enviando') {
+      throw new Error('Envio Bluetooth incerto. Confira o papel e o pedido antes de repetir.', { cause: erro })
+    }
+    throw erro
+  } finally {
+    enviosLocais.delete(id)
+  }
+}
+
+export function solicitar(ref, fonte, anterior, confirmado = false) {
   return runTransaction(db, async tx => {
     const central = (await tx.get(configuracao)).data()
     if (!disponivel(central)) throw new Error('Central indisponível.')
@@ -78,11 +135,16 @@ export function solicitar(ref, fonte, anterior) {
         (atual && !['enviado', 'erro', 'incerto'].includes(atual.estado))) {
       throw new Error('Solicitação já registrada. Confira o estado antes de reimprimir.')
     }
+    if (fonte.tipo === 'cozinha') {
+      const status = await conferirPedido(tx, fonte.origem)
+      if (status !== 'recebido' && !anterior && !confirmado) return false
+    }
     tx.set(ref, {
       ...fonte, uid: auth.currentUser.uid, estado: 'pendente',
       tentativa: (atual?.tentativa || 0) + 1, criado: agora(), atualizado: agora(),
       dispositivo: '', reserva: ''
     })
+    return true
   })
 }
 
@@ -93,6 +155,9 @@ async function transicao(ref, pedido, estado, reserva) {
     const atual = (await tx.get(ref)).data()
     if (!atual || atual.estado !== pedido.estado || atual.tentativa !== pedido.tentativa ||
         atual.reserva !== pedido.reserva) return false
+    if (estado === 'enviado' && atual.tipo === 'cozinha') {
+      await iniciarPreparoNaTransacao(tx, atual.origem, central.uid)
+    }
     autenticar(tx)
     tx.update(ref, {
       estado, atualizado: agora(), dispositivo: dispositivo(),

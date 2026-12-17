@@ -1,5 +1,5 @@
 import { onSnapshot } from 'firebase/firestore'
-import { referenciaImpressao, solicitar } from '../services/filaImpressao'
+import { imprimirLocal, referenciaImpressao, solicitar } from '../services/filaImpressao'
 import { useCentral } from '../hooks/useCentral'
 import { auth } from '../services/firebase'
 import { exigirConfirmacao } from '../services/confirmacao'
@@ -11,12 +11,11 @@ import {
   CheckCircle2
 } from 'lucide-react'
 import {
-  imprimirComprovante
-} from '../services/comprovantes'
-import {
   bluetoothDisponivel
 } from '../services/impressora'
 import './ModalComprovante.css'
+
+const avisoFila = 'Solicitação registrada na fila. Acompanhe o estado da central.'
 
 const estados = {
   pendente: 'Na fila. Aguarde o processamento.',
@@ -68,8 +67,10 @@ function ModalComprovante({
 
   async function imprimir(remota) {
     if (imprimindoRef.current) return
-    if ((pedido || mensagem || erro || fila?.erro || fila?.cache) &&
-        !window.confirm('Confira o papel e a fila para evitar duplicidade. Deseja imprimir?')) return
+    if (aguardando) return
+    const confirmarVia = () => window.confirm('Confira o papel e a fila para evitar duplicidade. Deseja imprimir?')
+    const novaVia = Boolean(pedido || mensagem || erro || fila?.erro || fila?.cache)
+    if (novaVia && !confirmarVia()) return
 
     imprimindoRef.current = true
 
@@ -82,20 +83,23 @@ function ModalComprovante({
         await exigirConfirmacao('Autorize a impressão do fechamento de caixa.', 'fechamentos')
       }
       if (remota) {
-        await solicitar(fila.ref, fonte, pedido)
-        setMensagem('Solicitação registrada na central.')
+        const registrado = await solicitar(fila.ref, fonte, pedido, novaVia)
+        if (!registrado) {
+          if (!confirmarVia()) return
+          await solicitar(fila.ref, fonte, pedido, true)
+        }
+        setMensagem(avisoFila)
         return
       }
-      await imprimirComprovante(texto)
-
-      setMensagem(
-        'Dados enviados. Confira a impressao no papel.'
-      )
+      const iniciou = await imprimirLocal(fonte, texto, fila?.ref, () => novaVia || confirmarVia())
+      setMensagem(iniciou
+        ? 'Dados enviados. Pedido em preparo. Confira o papel.'
+        : 'Dados enviados. Confira a impressão no papel.')
     } catch (error) {
       setErro(
-        remota ? 'Não foi possível confirmar a solicitação. Confira o estado e as permissões antes de repetir.' :
+        remota && error.code ? 'Não foi possível confirmar a solicitação. Confira o estado e as permissões antes de repetir.' :
         error.message ||
-        'Nao foi possivel enviar o comprovante.'
+        'Não foi possível enviar o comprovante.'
       )
     } finally {
       imprimindoRef.current = false
@@ -158,7 +162,7 @@ function ModalComprovante({
           </div>
         )}
 
-        {mensagem && (
+        {mensagem && (mensagem !== avisoFila || !pedido) && (
           <div
             className="comprovante-sucesso"
             role="status"

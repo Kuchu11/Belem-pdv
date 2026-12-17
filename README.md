@@ -44,6 +44,22 @@ O PDV Belém acompanha essas etapas pelo pedido ou pela comanda. A equipe consul
 
 Telas responsivas com temas claro e escuro atendem celulares e tablets. O botão e o gesto de voltar do Android priorizam diálogos e formulários. Nas telas iniciais, confirmar a saída envia a tarefa para segundo plano e mantém a sessão. Em um aparelho compartilhado, use **Sair da conta** antes de entregá-lo a outra pessoa.
 
+### Início do preparo pela impressão • 1.0.1
+
+Ao selecionar **Imprimir para cozinha**, o atendente pode usar a impressora local ou a central. Abrir a prévia e colocar uma solicitação na fila mantêm o estado atual do pedido.
+
+| Resultado | Efeito sobre o pedido |
+| --- | --- |
+| Envio Bluetooth local concluído | O aplicativo solicita a mudança de recebido para em preparação. |
+| Central em espera ou processando | Aguarde o resultado. O atendente pode fechar a prévia. |
+| Central confirma o envio | A central grava o resultado e o início do preparo na mesma transação. |
+| Falha ou envio incerto | O sistema não inicia o preparo automaticamente. Confira a impressora e o pedido antes de repetir. |
+| Segunda via ou preparo já iniciado | A impressão não avança a etapa seguinte nem substitui a autoria da transição anterior. |
+
+A confirmação do Bluetooth indica que os dados foram enviados. **Confira o papel na cozinha.** Se os dados saíram e a confirmação do servidor falhou, abra **Pedidos** e use **Iniciar preparação** se ainda estiver recebido. Evite imprimir novamente para corrigir o status. A tela de pedidos ativos acompanha as alterações em tempo real.
+
+A automação vale para pedidos locais, retiradas e entregas. Recibos do consumidor, lançamentos de comanda e fechamentos de caixa seguem seus fluxos próprios. A fila tem reserva compartilhada. No envio direto, confira a via antes de usar outro aparelho. Duas impressoras locais acionadas simultaneamente não compartilham uma reserva física. Atualize também o aparelho da central para que ele execute a nova transição.
+
 ### Impressão Bluetooth
 
 O aplicativo Android usa uma ponte Java para a impressora Bluetooth. O cabeçalho acompanha a conexão. O envio direto funciona independentemente da central compartilhada.
@@ -192,7 +208,7 @@ Para uma base nova sem pedidos, os funcionários cadastrados pelo aplicativo já
 
 ## Distribuição direta para Android
 
-A versão comercial inicial usa **1.0.0** e código **2**. O pacote continua sendo `com.belem.pdv`. A avaliação de sete dias é organizada pelo restaurante. O aplicativo não expira nem bloqueia a operação ao fim do período.
+A versão **1.0.1** usa o código **3** e atualiza a versão 1.0.0 de código 2. O pacote continua sendo `com.belem.pdv`. A avaliação de sete dias é organizada pelo restaurante. O aplicativo não expira nem bloqueia a operação ao fim do período.
 
 ### Preparar o release
 
@@ -218,6 +234,8 @@ O Gradle usa a verificação vital do release. O lint Android completo é separa
 
 ### Gerar a chave uma única vez
 
+**A chave comercial já existe.** Para atualizar o PDV Belém, pule a criação e siga para a assinatura com a chave original.
+
 Em uma janela privada do PowerShell, sem compartilhamento de tela, transcrição ou gravação, execute o comando abaixo. Revise o script antes de executá-lo. A opção `RemoteSigned` vale somente para o processo iniciado.
 
 ```powershell
@@ -241,11 +259,11 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\AssinarA
 
 O script confere pacote, versão, ausência do modo de depuração, alinhamento, assinatura v2 e correspondência do certificado. Ele só move o APK para o nome final após a verificação e não sobrescreve um APK existente. Compare o SHA-256 do certificado com o registro independente. O SHA-256 do arquivo APK identifica aquela compilação específica.
 
-Distribua somente `distribuicao/PDV-Belem-1.0.0-2.apk` após a aprovação. Confira o hash no destino. No Android, autorize a instalação pela fonte de confiança usada para abrir o arquivo e remova a autorização após a instalação. Se houver uma versão de debug assinada com outra chave, o Android pode impedir a atualização. Antes de considerar uma desinstalação, confirme a sincronização, confira a fila de impressão, desative a central e preserve dados locais necessários. Desinstalar apaga dados do aplicativo.
+Distribua somente `distribuicao/PDV-Belem-1.0.1-3.apk` após a aprovação. Confira o hash no destino. No Android, autorize a instalação pela fonte de confiança usada para abrir o arquivo e remova a autorização após a instalação. Se houver uma versão de debug assinada com outra chave, o Android pode impedir a atualização. Antes de considerar uma desinstalação, confirme a sincronização, confira a fila de impressão, desative a central e preserve dados locais necessários. Desinstalar apaga dados do aplicativo.
 
 ### Atualizar e avaliar
 
-1. Para a próxima versão, mantenha o identificador e a mesma chave. Incremente `versionCode` em `android/app/build.gradle` e ajuste `versionName`, `package.json` e a versão raiz no `package-lock.json`. Por exemplo, use `1.0.1` e código `3` se o maior código já distribuído for `2`.
+1. Para a próxima versão, mantenha o identificador e a mesma chave. Incremente `versionCode` em `android/app/build.gradle` e ajuste `versionName`, `package.json` e a versão raiz no `package-lock.json`. Por exemplo, use `1.0.2` e código `4` se o maior código já distribuído for `3`.
 2. Repita os testes, a compilação, a assinatura e a verificação. Instale sobre a versão comercial anterior em um aparelho de homologação. Confirme a preservação dos dados e permissões antes de atualizar os demais aparelhos. Guarde APK, hashes e registro de cada versão.
 3. Durante os sete dias, registre ocorrências por versão, modelo do aparelho e etapa da operação, sem dados pessoais. Avalie pedidos, mesas, pagamentos, entregas, impressão direta e central, fechamento e retorno do Android. Para corrigir uma regressão, prepare um novo APK com código superior e a mesma chave.
 

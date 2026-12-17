@@ -58,6 +58,20 @@ function obterProximaSituacao(pedido) {
   return null
 }
 
+function dadosSituacao(status, uid) {
+  return { status, statusAlteradoPor: uid, statusAlteradoEm: serverTimestamp() }
+}
+
+export async function iniciarPreparoNaTransacao(tx, pedidoId, uid) {
+  const ref = doc(db, 'pedidos', pedidoId)
+  const pedido = (await tx.get(ref)).data()
+  if (!pedido) throw new Error('Pedido não encontrado.')
+  if (pedido.status !== 'recebido') return false
+
+  tx.update(ref, dadosSituacao(obterProximaSituacao(pedido).status, uid))
+  return true
+}
+
 async function avancarSituacaoPedido(
   pedidoId,
   statusEsperado
@@ -130,11 +144,7 @@ async function avancarSituacaoPedido(
       )
     }
 
-    const alteracoes = {
-      status: proxima.status,
-      statusAlteradoPor: usuario.uid,
-      statusAlteradoEm: serverTimestamp()
-    }
+    const alteracoes = dadosSituacao(proxima.status, usuario.uid)
     await publicarEntrega(transaction, pedidoId, { ...pedido, ...alteracoes })
     if (proxima.status === 'concluido' && pedido.tipo === 'entrega') {
       movimentarPendencia(transaction, pedidoId, pedido.entregadorId)

@@ -362,8 +362,11 @@ try {
   await renovar(false)
   await negar(setDoc(fila(loja), { ...pedidoImpressao, tentativa: 4 }))
   await negar(getDocsFromServer(filaAtiva(central)))
+  await renovar(true)
   const antesRegressao = bloqueios
-  const { sessaoId, comanda, lancamento } = await regressao({ loja, gerente, um, suspenso, negar })
+  const { sessaoId, comanda, lancamento } = await regressao({
+    loja, gerente, um, suspenso, negar, central, dispositivo, segredo
+  })
   const bloqueiosRegressao = bloqueios - antesRegressao
   console.log('Regressões OK.', bloqueiosRegressao, 'negações esperadas')
   function solicitarVia(db, tipo, origem, item = '', uid = db.app.name) {
